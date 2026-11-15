@@ -5,6 +5,11 @@ Last verified against repository: 2026-10-15
 
 ## Account library, 2026-11-15
 
+`[IMPLEMENTED]` The application release is now pushed to `main` and Live on Render at
+commit `d2db9aa`. Twenty-six hosted account/library checks passed and their synthetic
+records were cleaned up. A fresh hosted Android release APK was built. Refer to
+[current release evidence](RELEASE_2026-11-15.md) rather than historical parity gaps below.
+
 `[IMPLEMENTED]` The user subsequently authorized publishing and applying this release.
 The additive account migration was applied after backup and PostgreSQL verification,
 with API-role privileges revoked and all existing trip/day/selection counts preserved.

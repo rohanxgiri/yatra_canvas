@@ -4,6 +4,12 @@
 preferences slice. [Design](specs/0003-account-library.md),
 [API](API_AND_DATA_SOURCES.md), [storage](DATA_MODEL.md).
 
+`[IMPLEMENTED]` The subsequent authorized release applied the additive migration,
+pushed the application to `main` and verified 26 hosted checks on Render. Full Flutter
+checks passed and the new Android release APK is available. See
+[current release evidence](RELEASE_2026-11-15.md), which supersedes the earlier
+repository-only deployment limitations below. Physical acceptance remains separate.
+
 ## Delivered
 
 Registered travellers can list account trips, reopen online plans, rename, archive,

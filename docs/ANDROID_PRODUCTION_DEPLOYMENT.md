@@ -2,6 +2,17 @@
 
 Verified: 2026-10-14. This document describes internal physical phone testing, not store distribution.
 
+## Account release update, 2026-11-15
+
+`[IMPLEMENTED]` The new account/profile/admin/library code is deployed to Render at
+commit `d2db9aa`, with the additive private account tables applied after backup and
+PostgreSQL verification. Twenty-six hosted checks passed. A fresh regular release APK
+targets the same hosted origin. See [release evidence](RELEASE_2026-11-15.md) for its
+hash, deployment ID and test limitations. This supersedes historical missing-route and
+unavailable account history statements below. New phone UI requires installing the new
+APK; a backend deploy does not update an installed Flutter app. Initial online admin
+provisioning remains separate from public traveller signup.
+
 ## Configuration and boundaries
 
 `[IMPLEMENTED]` The public backend origin is `https://yatra-canvas.onrender.com`.
