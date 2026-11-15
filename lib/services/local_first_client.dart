@@ -349,6 +349,7 @@ class OfflineTripStore {
     // ignore: prefer_initializing_formals
     : _factory = factory;
   static final shared = OfflineTripStore();
+  static final changes = StreamController<OfflineTripStore>.broadcast();
   static final _accounts = <String, OfflineTripStore>{};
   static OfflineTripStore forAccount(String? id) => id == null
       ? shared
@@ -399,6 +400,7 @@ class OfflineTripStore {
         return;
       }
       final state = {
+        '_library': {'revision': 0, 'dirty': true, 'state': 'active'},
         'request': body,
         'pack_version': (await packs.diagnostics(
           body['city_id'] as String,
@@ -434,25 +436,217 @@ class OfflineTripStore {
       };
       await txn.insert('trips', {'id': id, 'payload': jsonEncode(state)});
     });
+    changes.add(this);
     return {'trip_id': id};
   }
 
   /// Read the most recent device trips using the existing persisted contract.
   /// No server request, migration, or transfer between account files is involved.
   Future<List<TripDraft>> listTrips({int limit = 100}) async {
-    final rows = await (await database()).query(
-      'trips',
-      orderBy: 'rowid DESC',
-      limit: limit.clamp(1, 100),
-    );
+    final rows = await (await database()).query('trips', orderBy: 'rowid DESC');
     return [
-      for (final row in rows)
+      for (final row
+          in rows
+              .where(
+                (row) =>
+                    ((jsonDecode(row['payload'] as String)
+                            as Map)['_library']?['state'] ??
+                        'active') ==
+                    'active',
+              )
+              .take(limit.clamp(1, 100)))
         TripDraft.fromJson(
           Map<String, dynamic>.from(
             (jsonDecode(row['payload'] as String) as Map)['trip'] as Map,
           ),
         ),
     ];
+  }
+
+  Future<List<Map<String, dynamic>>> libraryEntries() async {
+    final rows = await (await database()).query('trips', orderBy: 'rowid DESC');
+    return [
+      for (final row in rows)
+        _libraryEntry(
+          Map<String, dynamic>.from(
+            jsonDecode(row['payload'] as String) as Map,
+          ),
+        ),
+    ];
+  }
+
+  Map<String, dynamic> _libraryEntry(Map<String, dynamic> state) {
+    final meta = state['_library'] as Map? ?? {};
+    final trip = Map<String, dynamic>.from(state['trip'] as Map);
+    return {
+      'id': trip['trip_id'],
+      'kind': 'offline',
+      'trip': trip,
+      'title': meta['title'] ?? trip['trip_name'],
+      'state': meta['state'] ?? 'active',
+      'revision': meta['revision'] ?? 0,
+      'dirty': meta['dirty'] ?? true,
+    };
+  }
+
+  Future<Map<String, dynamic>?> exportTrip(String id) async {
+    final rows = await (await database()).query(
+      'trips',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    final state = Map<String, dynamic>.from(
+      jsonDecode(rows.single['payload'] as String) as Map,
+    );
+    final header = _libraryEntry(state);
+    state.remove('_library');
+    return {
+      ...header,
+      'payload': state,
+      'digest': sha256.convert(utf8.encode(jsonEncode(state))).toString(),
+    };
+  }
+
+  Future<void> acceptBackup(
+    String id,
+    Map<String, dynamic> version, {
+    String? digest,
+  }) async {
+    await (await database()).transaction((txn) async {
+      final rows = await txn.query(
+        'trips',
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+      if (rows.isEmpty) return;
+      final state = Map<String, dynamic>.from(
+        jsonDecode(rows.single['payload'] as String) as Map,
+      );
+      final meta = Map<String, dynamic>.from(
+        state.remove('_library') as Map? ?? {},
+      );
+      final unchanged =
+          digest != null &&
+          sha256.convert(utf8.encode(jsonEncode(state))).toString() == digest;
+      state['_library'] = {
+        ...meta,
+        ...version,
+        'dirty': digest == null ? meta['dirty'] ?? true : !unchanged,
+      };
+      if (version['title'] != null) {
+        state['trip']['trip_name'] = version['title'];
+        state['request']['trip_name'] = version['title'];
+      }
+      await txn.update(
+        'trips',
+        {'payload': jsonEncode(state)},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    });
+  }
+
+  Future<void> installBackup(
+    Map<String, dynamic> backup, {
+    bool force = false,
+    bool dirty = false,
+  }) async {
+    final state = Map<String, dynamic>.from(
+      jsonDecode(jsonEncode(backup['payload'])) as Map,
+    );
+    final trip = state['trip'] as Map;
+    final id = trip['trip_id'] as String;
+    final days = state['days'] as List;
+    final saved = state['saved'] as List;
+    if (!id.startsWith('offline_') ||
+        state['request']['request_id'] != id.substring(8) ||
+        days.isEmpty ||
+        days.length > 30 ||
+        days.length != trip['days'] ||
+        saved.length > 50 ||
+        utf8.encode(jsonEncode(state)).length > 2000000) {
+      throw const FormatException('Invalid account trip backup.');
+    }
+    for (var i = 0; i < days.length; i++) {
+      if (days[i]['trip_id'] != id ||
+          days[i]['id'] != '$id:day:${i + 1}' ||
+          days[i]['day_number'] != i + 1) {
+        throw const FormatException('Backup day identity is invalid.');
+      }
+    }
+    for (final place in saved) {
+      if (place['trip_id'] != id ||
+          (place['assigned_day_id'] != null &&
+              !days.any((d) => d['id'] == place['assigned_day_id']))) {
+        throw const FormatException('Backup selection identity is invalid.');
+      }
+    }
+    DateTime.parse(trip['start_date'] as String);
+    state['_library'] = {
+      'revision': backup['revision'],
+      'state': backup['state'] ?? 'active',
+      'title': backup['title'],
+      'dirty': dirty,
+    };
+    if (backup['title'] != null) {
+      trip['trip_name'] = backup['title'];
+      state['request']['trip_name'] = backup['title'];
+    }
+    await (await database()).transaction((txn) async {
+      final existing = await txn.query(
+        'trips',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (existing.isNotEmpty && !force) {
+        final local = jsonDecode(existing.single['payload'] as String) as Map;
+        if (local['_library']?['dirty'] != false) {
+          throw StateError('This device has changes that are not backed up.');
+        }
+      }
+      await txn.insert('trips', {
+        'id': id,
+        'payload': jsonEncode(state),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
+    if (dirty) changes.add(this);
+  }
+
+  Future<String> duplicateDeviceTrip(String id) async {
+    final original = await exportTrip(id);
+    if (original == null) throw StateError('Device trip not found.');
+    final uuid = TripDraft().creationRequestId;
+    final newId = 'offline_$uuid';
+    dynamic remap(dynamic value) {
+      if (value is Map) {
+        return {for (final e in value.entries) e.key: remap(e.value)};
+      }
+      if (value is List) return value.map(remap).toList();
+      if (value is String && (value == id || value.startsWith('$id:'))) {
+        return newId + value.substring(id.length);
+      }
+      return value;
+    }
+
+    final snapshot = Map<String, dynamic>.from(
+      remap(original['payload']) as Map,
+    );
+    snapshot['request']['request_id'] = uuid;
+    snapshot['trip']['request_id'] = uuid;
+    snapshot['route'] = null;
+    snapshot['stale'] = true;
+    final name =
+        '${original['title'] ?? snapshot['trip']['city']?['name'] ?? 'Trip'} (copy)';
+    await installBackup({
+      'payload': snapshot,
+      'revision': 0,
+      'state': 'active',
+      'title': name.length > 160 ? name.substring(0, 160) : name,
+    }, dirty: true);
+    return newId;
   }
 
   Future<LocalResponse> handle(
@@ -463,7 +657,8 @@ class OfflineTripStore {
     CityPackRepository packs,
   ) async {
     final db = await database();
-    return db.transaction((txn) async {
+    var mutated = false;
+    final response = await db.transaction((txn) async {
       final rows = await txn.query(
         'trips',
         where: 'id = ?',
@@ -477,6 +672,11 @@ class OfflineTripStore {
         jsonDecode(rows.single['payload'] as String) as Map,
       );
       final trip = state['trip'] as Map<String, dynamic>;
+      if (state['_library']?['state'] == 'deleted') {
+        return const LocalResponse({
+          'detail': 'Restore this trip from Trash first.',
+        }, 404);
+      }
       final saved = (state['saved'] as List).cast<Map<String, dynamic>>();
       final days = (state['days'] as List).cast<Map<String, dynamic>>();
       Object? result;
@@ -821,6 +1021,11 @@ class OfflineTripStore {
         }, 422);
       }
       if (changed) {
+        mutated = true;
+        state['_library'] = {
+          ...?state['_library'] as Map<String, dynamic>?,
+          'dirty': true,
+        };
         await txn.update(
           'trips',
           {'payload': jsonEncode(state)},
@@ -830,6 +1035,8 @@ class OfflineTripStore {
       }
       return LocalResponse(result, status);
     });
+    if (mutated) changes.add(this);
+    return response;
   }
 
   Future<void> close() async {

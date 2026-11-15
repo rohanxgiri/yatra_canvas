@@ -12,6 +12,8 @@ class OnlinePlaceListScreen extends StatelessWidget {
   Widget build(BuildContext context) => AdminCollectionScreen(
     title: 'Online Place Manager',
     path: 'places',
+    detailBuilder: (row) =>
+        OnlinePlaceDetailScreen(repository: repository, id: '${row['id']}'),
     repository: repository,
     filters: const {
       'moderation_status': [
@@ -132,17 +134,26 @@ class OnlinePlaceDetailScreen extends StatelessWidget {
 }
 
 class ReportListScreen extends StatelessWidget {
-  const ReportListScreen({required this.repository, this.placeId, super.key});
+  const ReportListScreen({
+    required this.repository,
+    this.placeId,
+    this.initialStatus,
+    super.key,
+  });
   final AdminRepository repository;
   final String? placeId;
+  final String? initialStatus;
   @override
   Widget build(BuildContext context) => AdminCollectionScreen(
     title: 'Place Reports',
     path: 'reports',
+    detailBuilder: (row) =>
+        ReportDetailScreen(repository: repository, id: '${row['id']}'),
     repository: repository,
     query: {'place_id': ?placeId},
+    initialFilters: {'status': ?initialStatus},
     filters: const {
-      'status': ['OPEN', 'REVIEWING', 'RESOLVED', 'REJECTED'],
+      'status': ['UNRESOLVED', 'OPEN', 'REVIEWING', 'RESOLVED', 'REJECTED'],
     },
     advancedFilters: const {
       'city_id': 'Backend city ID',

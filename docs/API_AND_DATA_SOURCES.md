@@ -19,6 +19,35 @@ authentication headers or change place acquisition, provider configuration or au
 
 ## Operational matrix
 
+### Account library API, 2026-11-15
+
+`[IMPLEMENTED]` Private account tables also deny direct Supabase client-role access;
+FastAPI remains the account boundary. Reviewed against
+[Supabase RLS documentation](https://supabase.com/docs/guides/database/postgres/row-level-security)
+on 2026-11-15. Local JWT accounts are not Supabase `auth.uid()` principals.
+
+`[IMPLEMENTED]` These application routes require a bearer token for a live registered
+USER. Guests receive 401, other roles 403, and other owners' trip IDs 404. Identity and
+role never come from request bodies. No external provider is involved.
+
+| Endpoint | Contract |
+| --- | --- |
+| `GET /api/account/preferences` | favorites, interests, pace and revision; defaults at revision 0 |
+| `PATCH /api/account/preferences` | expected_revision and optional favorites (up to 200), interests (up to 30), pace (Relaxed, Balanced, Packed). Names are trimmed, deduplicated, 1 to 120 characters. Returns saved preferences. |
+| `GET /api/account/trips?offset=0&limit=25` | Owned headers across lifecycle states; items contain id, kind, trip, title, state, revision. has_more and next_offset. Limit 1 to 100. Excludes full itineraries. |
+| `PATCH /api/account/trips/{id}` | expected_revision and optional title (1 to 160 characters), state (active, archived, deleted). Returns revision/state/title. Deleted means recoverable Trash. |
+| `POST /api/account/trips/{id}/duplicate` | UUID request_id, returns trip_id (201). Replay returns the same copy; another source collision returns 409. Remaps day locks and clears route/execution history. |
+| `PUT /api/account/trips/{offline_UUID}/backup` | expected_revision and payload. 1 to 30 days, at most 50 saved places and 2,000,000 UTF-8 JSON bytes. Request/trip/day identities must agree. Returns revision/state/title. |
+| `GET /api/account/trips/{offline_UUID}/backup` | Private payload, revision/state/title. Deleted snapshots return 404 until restored. |
+
+`[IMPLEMENTED]` Stale revisions return 409 without overwriting values. Unknown body
+fields and invalid inputs return 422. Online Trash resources are hidden through existing
+traveller detail/day/selection/itinerary/route APIs; admin inspection stays read only.
+Favourites use existing destination names. Account preference writes require connection;
+guest native preferences and dirty prepared city records remain durable locally.
+`[PARTIAL]` Deployment requires the new account tables. Hosted parity is unverified.
+Sharing, permanent deletion, guest adoption and managed identity are separate work.
+
 ### Hosted Android API verification, 2026-10-14
 
 `[IMPLEMENTED]` GET-only checks against `https://yatra-canvas.onrender.com` returned populated
@@ -141,6 +170,22 @@ Web persistence is deliberately memory only. Physical device storage behavior re
 | Google Routes API | Legacy Google route-matrix cache rows, where present | Legacy traffic/static expiry behavior remains | Google Maps Platform terms/attribution apply to retained legacy data | [Compute Route Matrix](https://developers.google.com/maps/documentation/routes/compute_route_matrix) | 2026-08-31 | Normal optimizer uses local estimates | Adapter is retained but is not injected into the normal route-optimization endpoint |
 | Google Maps SDK | Nothing | None | Would require separate Maps SDK terms, key restrictions, and attribution if adopted | [Google Maps Platform documentation](https://developers.google.com/maps/documentation) | 2026-08-31 | No current map exists | Places/Routes keys do not prove an SDK is configured; map renderer/tiles decision remains open |
 | Foursquare Places API | Matched provider place ID plus normalized selected photo URL/source and attribution in `place_image_cache` | Persistent positive/negative/failure TTLs; no foreground call | Foursquare attribution/terms apply; this adapter does not assert an image license the API did not return | [authentication](https://docs.foursquare.com/fsq-developers-places/reference/authentication), [Place Search](https://docs.foursquare.com/fsq-developers-places/reference/place-search), [Place Photos](https://docs.foursquare.com/fsq-developers-places/reference/place-photos) | 2026-09-18 | Geoapify/Wikimedia or neutral app placeholder | Optional only; searches with full place/city/state/country context plus coordinates/radius, rejects far/wrong-category/wrong-locality branches, and excludes logo/menu/product classifications when supplied |
+
+## Account profile contract, 2026-11-14
+
+`[IMPLEMENTED]` Admin review shortcut contract, 2026-11-15: existing
+`GET /api/admin/reports?status=UNRESOLVED` selects both OPEN and REVIEWING records,
+matching `open_reports_count`. Existing single status filters retain their behavior.
+Failed job shortcuts reuse `GET /api/admin/jobs?state=failed`; destination pickers reuse
+the protected destination search API. No provider or schema changes are involved.
+
+`[IMPLEMENTED]` `PATCH /api/auth/me` accepts `{"name":"Asha Rao"}` and returns
+the existing safe `UserRead` contract. It requires a live, active registered account,
+trims the name, rejects blank or over 120 character values, and rejects extra fields.
+The caller cannot select another account or change its role/email. The ephemeral
+showcase principal is read only. `GET /api/auth/me` returns the saved name after login.
+This extends the existing local JWT account API without adding a provider or setting.
+`[UNKNOWN]` Hosted deployment parity for this new endpoint has not been verified.
 
 ## Progressive prefetch contract
 

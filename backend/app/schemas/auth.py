@@ -48,6 +48,14 @@ class PasswordResetRequest(BaseModel):
     validate_email = field_validator("email")(UserLoginRequest.validate_email.__func__)
 
 
+class UserProfileUpdate(BaseModel):
+    """Only the display name is editable through the account profile."""
+
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=120)
+    validate_name = field_validator("name")(UserSignupRequest.validate_name.__func__)
+
+
 class UserRead(BaseModel):
     """Safe public representation of a user account."""
 

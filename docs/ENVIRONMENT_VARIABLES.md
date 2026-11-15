@@ -6,6 +6,11 @@ This is the complete repository-owned configuration inventory. Names are documen
 values are not. Backend settings load from process environment or untracked `backend/.env`.
 Flutter's one setting is supplied at build/run time with `--dart-define`.
 
+`[IMPLEMENTED]` The 2026-11-15 release uses the existing `APP_ENV=production` and
+private `JWT_SECRET_KEY` settings on Render. Credential values are entered directly
+by the operator and never belong in release records. No new configuration variable
+was introduced. See [release verification](RELEASE_2026-11-15.md).
+
 ## Backend variables
 
 | Variable | Service/provider | Required? | Owner | Purpose | Public/secret | Status and replacement note |
@@ -128,6 +133,12 @@ The following variables were removed from `Settings` and `backend/.env.example` 
 - `GOOGLE_NEARBY_RADIUS_METERS`, `PLACE_POPULAR_MIN_RATING`, `PLACE_POPULAR_MIN_REVIEW_COUNT`: Consumed solely by the dead `PlaceDiscoveryService` (deleted).
 
 ## Secret-handling rules
+
+`[IMPLEMENTED]` Account library delivery (2026-11-15) adds no environment variables,
+provider keys or client secrets. It reuses the existing API origin, database and local JWT
+configuration. Native preference/history caches use identity scoped secure storage keys;
+prepared city snapshots stay in the identity scoped SQLite store until authenticated upload.
+`[PARTIAL]` Existing databases need the additive account library migration before deployment.
 
 - Copy `backend/.env.example` to `backend/.env`; never commit or paste the real file.
 - Keep database dumps and backups outside the repository. Common local database and backup

@@ -8,9 +8,15 @@ import 'yatra_refractive_glass.dart';
 
 /// Image-led planning card using the actual saved session trip when available.
 class ContinuePlanningCard extends StatelessWidget {
-  const ContinuePlanningCard({required this.onContinue, this.trip, super.key});
+  const ContinuePlanningCard({
+    required this.onContinue,
+    this.trip,
+    this.browseLibrary = false,
+    super.key,
+  });
   final VoidCallback onContinue;
   final TripDraft? trip;
+  final bool browseLibrary;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -25,20 +31,28 @@ class ContinuePlanningCard extends StatelessWidget {
       };
       final spiritual =
           trip?.purposes.contains('Religious / Spiritual') ?? false;
-      final title = city == null
+      final title = browseLibrary
+          ? 'Your journeys,\nall together.'
+          : city == null
           ? 'Somewhere\nworth going.'
           : '$city\n${spiritual ? 'Spiritual Trip' : 'Your travel plan'}';
       final localizations = MaterialLocalizations.of(context);
       final formatDate = trip?.startDate.year == trip?.endDate.year
           ? localizations.formatShortMonthDay
           : localizations.formatShortDate;
-      final dates = trip == null
+      final dates = browseLibrary
+          ? 'Reopen a plan from your account.'
+          : trip == null
           ? 'Choose a place. Make it your own.'
           : '${formatDate(trip!.startDate)} – ${formatDate(trip!.endDate)}';
       final action = SizedBox(
         width: math.max(92, 141 * s),
         child: HomeAction(
-          label: trip == null ? 'Plan your first trip' : 'Continue planning',
+          label: browseLibrary
+              ? 'Open My Trips'
+              : trip == null
+              ? 'Plan your first trip'
+              : 'Continue planning',
           onTap: onContinue,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
@@ -54,7 +68,11 @@ class ContinuePlanningCard extends StatelessWidget {
                   ),
                   child: Center(
                     child: Text(
-                      trip == null ? 'PLAN A TRIP' : 'CONTINUE',
+                      browseLibrary
+                          ? 'MY TRIPS'
+                          : trip == null
+                          ? 'PLAN A TRIP'
+                          : 'CONTINUE',
                       textAlign: TextAlign.center,
                       style: HomeStyle.text(
                         math.max(11, 16 * s),

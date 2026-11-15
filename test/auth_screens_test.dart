@@ -3,12 +3,63 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yatra_canvas/screens/auth/account_entry_screen.dart';
 import 'package:yatra_canvas/screens/auth/sign_in_screen.dart';
 import 'package:yatra_canvas/screens/auth/sign_up_screen.dart';
+import 'package:yatra_canvas/screens/account/edit_profile_screen.dart';
 import 'package:yatra_canvas/screens/onboarding/login_screen.dart';
 import 'package:yatra_canvas/theme/app_theme.dart';
 
 import 'support/auth_fakes.dart';
 
 void main() {
+  testWidgets('guest account entry opens signup rather than guest Home', (
+    tester,
+  ) async {
+    final auth = testAuth()..enterGuest();
+    addTearDown(auth.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: AccountEntryScreen(auth: auth, signup: true)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Create your account'), findsOneWidget);
+    expect(find.byKey(const ValueKey('Full name')), findsOneWidget);
+  });
+
+  testWidgets('profile form validates and saves account name', (tester) async {
+    final auth = testAuth();
+    addTearDown(auth.dispose);
+    await auth.login('email', 'password');
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => EditProfileScreen(auth: auth),
+              ),
+            ),
+            child: const Text('Open profile'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open profile'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '   ');
+    await tester.scrollUntilVisible(
+      find.text('Save profile'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Save profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter your name.'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), 'Asha Rao');
+    await tester.tap(find.text('Save profile'));
+    await tester.pumpAndSettle();
+    expect(auth.session!.user.name, 'Asha Rao');
+    expect(find.text('Open profile'), findsOneWidget);
+    await auth.logout();
+  });
   testWidgets(
     'account surfaces remain usable on a narrow phone with large text',
     (tester) async {
@@ -23,6 +74,7 @@ void main() {
         AccountEntryScreen(auth: auth),
         SignInScreen(auth: auth),
         SignUpScreen(auth: auth),
+        EditProfileScreen(auth: auth),
         LoginScreen(auth: auth),
       ]) {
         await tester.pumpWidget(

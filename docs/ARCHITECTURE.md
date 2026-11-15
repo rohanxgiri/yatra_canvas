@@ -2,6 +2,40 @@
 
 Last reviewed: 2026-09-27
 
+## Account library, 2026-11-15
+
+`[IMPLEMENTED]` Release review added PostgreSQL RLS without client policies and revoked
+`PUBLIC`, `anon` and `authenticated` table privileges for account preferences/snapshots.
+The backend database role owns or bypasses RLS and still enforces local JWT ownership.
+The same guards run after fresh PostgreSQL metadata creation. Concurrent duplicate
+inserts recover their owner scoped provenance after rollback. See
+[release verification](RELEASE_2026-11-15.md).
+
+`[IMPLEMENTED]` `LibraryController` serializes favourites, pace and interest changes.
+Guests use a separate native secure storage key. Account reads hydrate an identity
+scoped cache; writes require server acknowledgement and expected revisions, rolling
+back optimistic values on failure. Generation/token checks reject late responses.
+Web caches remain memory only; account preferences restore through the API.
+
+`[IMPLEMENTED]` `MyTripsScreen` merges paged owned online headers with private prepared
+city backups and local records. `TripLibraryService` downloads snapshots only when
+needed and requires the matching installed pack. `OfflineTripStore` retains request,
+day windows, selections and itinerary in its existing JSON payload. A private `_library`
+envelope holds revision, dirty state, title and lifecycle state. Changes commit before
+debounced upload; process death or connection failure retains dirty data. Uploads
+coalesce per account and compare digests before marking records clean. Competing
+revisions preserve both versions, offering explicit device copy or account replacement.
+No backup records become canonical backend POIs. Guests are never silently uploaded.
+
+`[IMPLEMENTED]` Additive account tables use the live USER principal. A combined paged
+query reads owned Trip rows and offline snapshot headers without full itineraries.
+Trash changes metadata only; traveller guards hide deleted online resources until
+restored. Copies use retry UUIDs, remap day locks and clear route/execution history.
+`[PARTIAL]` Existing databases need `add_account_library.sql` before this backend version.
+Archival rollback preserves data and requires the preceding app version. Hosted and
+physical multi device acceptance remain unverified. This section supersedes historical
+claims below that server account history is unavailable. See [evidence](ACCOUNT_LIBRARY_IMPLEMENTATION.md).
+
 ## Android hosted-backend delivery, 2026-10-14
 
 `[IMPLEMENTED]` `ApiConfig` uses the public Render origin by default in release builds,
@@ -100,6 +134,14 @@ Status labels are defined in [Project context](PROJECT_CONTEXT.md). This documen
 repository reality from the intended provider architecture.
 
 ## Current architecture
+
+`[IMPLEMENTED]` Admin usability update, 2026-11-15: Overview prioritizes actionable
+review queues, keeps count cards compact, and opens matching report/job filters.
+Collection screens retain phone navigation and add wide list/detail panes for users,
+trips, online places and reports. Returning/closing details refreshes the current query.
+Backend destination selection uses names while retaining the canonical backend ID.
+Account changes capture an operator reason using the existing audited user API.
+See [delivery and validation](ADMIN_USABILITY_UPDATE.md).
 
 ### Flutter
 
@@ -248,7 +290,7 @@ database migration or pack replacement. Backend Wikipedia text enrichment remain
 | Area | Current endpoints |
 | --- | --- |
 | Status | `GET /` |
-| Authentication | `POST /api/auth/login`, `POST /api/auth/signup`, `GET /api/auth/me`, honest unavailable `POST /api/auth/forgot-password` |
+| Authentication | `POST /api/auth/login`, `POST /api/auth/signup`, `GET /api/auth/me`, `PATCH /api/auth/me` (own display name), honest unavailable `POST /api/auth/forgot-password` |
 | Admin Suite | `/api/admin/dashboard`, `/api/admin/users`, `/api/admin/destinations`, `/api/admin/places`, `/api/admin/trips`, `/api/admin/reports`, `/api/admin/provider-status` |
 | Admin Web App | `GET /admin` (responsive single-page administrative dashboard served statically) |
 | Cities | create/list/get/search; Geoapify autocomplete, details, and canonical resolve with provider provenance |

@@ -71,6 +71,7 @@ class _AuthFormState extends State<AuthForm> {
   final _password = TextEditingController(), _confirm = TextEditingController();
   bool _hidden = true, _confirmHidden = true;
   bool _offlineAdmin = false;
+  bool _admin = false;
   String? _error;
   @override
   void dispose() {
@@ -89,6 +90,8 @@ class _AuthFormState extends State<AuthForm> {
         ? await widget.auth.signup(_name.text, _email.text, _password.text)
         : _offlineAdmin
         ? await widget.auth.loginOfflineAdmin(_email.text, _password.text)
+        : _admin
+        ? await widget.auth.loginAdmin(_email.text, _password.text)
         : await widget.auth.login(_email.text, _password.text);
     if (!mounted) return;
     if (accepted) {
@@ -167,11 +170,15 @@ class _AuthFormState extends State<AuthForm> {
           ? 'Create your account'
           : _offlineAdmin
           ? 'Offline admin'
+          : _admin
+          ? 'Administrator sign in'
           : 'Welcome back',
       subtitle: widget.signup
           ? 'Start building trips around the places you love.'
           : _offlineAdmin
           ? 'Sign in to the city data stored on this device. No internet needed.'
+          : _admin
+          ? 'Use your registered administrator account to open the admin workspace.'
           : 'Continue planning journeys made for you.',
       children: [
         if (!widget.signup && !kIsWeb) ...[
@@ -185,6 +192,7 @@ class _AuthFormState extends State<AuthForm> {
                 ? null
                 : (selection) => setState(() {
                     _offlineAdmin = selection.single;
+                    _admin = false;
                     _error = null;
                     if (_offlineAdmin && _email.text.isEmpty) {
                       _email.text = OfflineAdminAccess.email;
@@ -280,7 +288,13 @@ class _AuthFormState extends State<AuthForm> {
                           width: 20,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : Text(widget.signup ? 'Create account' : 'Sign In'),
+                      : Text(
+                          widget.signup
+                              ? 'Create account'
+                              : _admin
+                              ? 'Sign in as admin'
+                              : 'Sign In',
+                        ),
                 ),
                 if (widget.auth.logoutIncomplete)
                   TextButton(
@@ -292,6 +306,22 @@ class _AuthFormState extends State<AuthForm> {
           ),
         ),
         const SizedBox(height: 28),
+        if (!widget.signup && !_offlineAdmin)
+          TextButton.icon(
+            onPressed: widget.auth.busy
+                ? null
+                : () => setState(() {
+                    _admin = !_admin;
+                    _error = null;
+                    _password.clear();
+                  }),
+            icon: Icon(
+              _admin
+                  ? Icons.person_outline
+                  : Icons.admin_panel_settings_outlined,
+            ),
+            label: Text(_admin ? 'Traveller sign in' : 'Administrator sign in'),
+          ),
         if (!widget.signup)
           const Row(
             children: [

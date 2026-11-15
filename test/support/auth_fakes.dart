@@ -54,6 +54,18 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<AuthUser> updateProfile(String token, String name) async {
+    if (failure != null) throw failure!;
+    final user = testSession(role).user;
+    return AuthUser(
+      id: user.id,
+      name: name.trim(),
+      email: user.email,
+      role: user.role,
+    );
+  }
+
+  @override
   Future<String> reset(String email) async =>
       'Password reset email delivery is not configured. No email was sent.';
 }

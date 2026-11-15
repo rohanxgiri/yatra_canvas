@@ -5,6 +5,40 @@ import '../widgets/admin_components.dart';
 import 'admin_collection_screen.dart';
 import 'people_trip_screens.dart';
 
+class RefreshJobListScreen extends StatelessWidget {
+  const RefreshJobListScreen({
+    required this.repository,
+    this.initialState,
+    super.key,
+  });
+  final AdminRepository repository;
+  final String? initialState;
+  @override
+  Widget build(BuildContext context) => AdminCollectionScreen(
+    title: 'Refresh jobs',
+    path: 'jobs',
+    repository: repository,
+    initialFilters: {'state': ?initialState},
+    filters: const {
+      'state': ['queued', 'running', 'completed', 'failed'],
+    },
+    titleFor: (r) => '${r['versioned_category']}',
+    subtitleFor: (r) =>
+        '${r['state']} · ${r['attempt_count']} attempts\n${r['city_id']}',
+    emptyMessage: 'No refresh jobs match this state.',
+    onOpen: (context, row) => openAdminPage(
+      context,
+      Scaffold(
+        appBar: AppBar(title: const Text('Job diagnostics')),
+        body: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [RecordSection('Recorded job', row)],
+        ),
+      ),
+    ),
+  );
+}
+
 class SystemHealthScreen extends StatelessWidget {
   const SystemHealthScreen({required this.repository, super.key});
   final AdminRepository repository;
@@ -18,35 +52,39 @@ class SystemHealthScreen extends StatelessWidget {
     builder: (context, data, refresh) => ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        const Text(
+          'Recorded operational state',
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 12),
+        RecordSection('Service observations', {
+          'api': data['health']['api'],
+          'database': data['health']['database'],
+          'stale_cache_rows': data['health']['stale_cache_rows'],
+          'cache_rows': data['health']['cache_rows'],
+        }),
         RecordSection(
-          'Recorded backend state',
-          Map<String, dynamic>.from(data['health'] as Map),
+          'Background work',
+          Map<String, dynamic>.from(data['health']['jobs'] as Map? ?? {}),
+        ),
+        for (final cooldown
+            in data['health']['provider_cooldowns'] as List? ?? [])
+          AdminNotice(
+            '${cooldown['provider']}: recorded cooldown until ${cooldown['cooldown_until']}',
+          ),
+        ExpansionTile(
+          title: const Text('Raw diagnostics'),
+          children: [
+            RecordSection(
+              'Recorded backend state',
+              Map<String, dynamic>.from(data['health'] as Map),
+            ),
+          ],
         ),
         FilledButton(
           onPressed: () => openAdminPage(
             context,
-            AdminCollectionScreen(
-              title: 'Refresh jobs',
-              path: 'jobs',
-              repository: repository,
-              filters: const {
-                'state': ['queued', 'running', 'completed', 'failed'],
-              },
-              titleFor: (r) => '${r['versioned_category']}',
-              subtitleFor: (r) =>
-                  '${r['state']} • ${r['attempt_count']} attempts\n${r['city_id']}',
-              emptyMessage: 'No refresh jobs match this state.',
-              onOpen: (context, job) => openAdminPage(
-                context,
-                Scaffold(
-                  appBar: AppBar(title: const Text('Job diagnostics')),
-                  body: ListView(
-                    padding: const EdgeInsets.all(20),
-                    children: [RecordSection('Recorded job', job)],
-                  ),
-                ),
-              ),
-            ),
+            RefreshJobListScreen(repository: repository),
           ),
           child: const Text('Inspect background jobs'),
         ),

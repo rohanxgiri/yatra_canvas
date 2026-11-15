@@ -4,6 +4,7 @@ import hashlib
 import json
 import sqlite3
 import zipfile
+from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import UUID, uuid4
@@ -97,6 +98,63 @@ def headers(user):
         "Authorization": "Bearer "
         + create_access_token({"sub": str(user.id), "role": "ADMIN"})
     }
+
+
+def test_unresolved_report_filter_matches_dashboard_count(setup):
+    from app.models import Place, PlaceReport
+    client, session, admin, user, city = setup
+    place = Place(city_id=city.id, name="Review place", category="heritage", latitude=26.9, longitude=75.8)
+    session.add(place)
+    session.commit()
+    for state in ("OPEN", "REVIEWING", "RESOLVED", "REJECTED"):
+        session.add(PlaceReport(place_id=place.id, reason="wrong_category", status=state))
+    session.commit()
+    rows = client.get("/api/admin/reports", params={"status": "UNRESOLVED"}, headers=headers(admin)).json()
+    assert {r["status"] for r in rows} == {"OPEN", "REVIEWING"}
+    dashboard = client.get("/api/admin/dashboard", headers=headers(admin)).json()
+    assert len(rows) == dashboard["open_reports_count"] == 2
+    assert client.get("/api/admin/reports", params={"status": "OPEN"}, headers=headers(admin)).json()[0]["status"] == "OPEN"
+    assert client.get("/api/admin/reports", headers=headers(user)).status_code == 403
+
+
+def test_profile_edit_is_persisted_and_cannot_change_identity_or_role(setup):
+    client, session, admin, user, city = setup
+    url = "/api/auth/me"
+    assert client.patch(url, json={"name": "Asha"}).status_code == 401
+    for payload in ({"name": " "}, {"name": "x" * 121},
+                    {"name": "Asha", "role": "ADMIN"},
+                    {"name": "Asha", "id": str(admin.id)},
+                    {"name": "Asha", "email": admin.email}):
+        assert client.patch(url, headers=headers(user), json=payload).status_code == 422
+    response = client.patch(url, headers=headers(user), json={"name": "  Asha Rao  "})
+    assert response.status_code == 200, response.text
+    assert response.json()["name"] == "Asha Rao"
+    assert response.json()["role"] == "USER"
+    assert "password_hash" not in response.json()
+    session.expire_all()
+    assert session.get(User, user.id).name == "Asha Rao"
+    assert session.get(User, admin.id).name == "Admin"
+    assert client.get(url, headers=headers(user)).json()["name"] == "Asha Rao"
+    user.is_active = False
+    session.add(user)
+    session.commit()
+    assert client.patch(url, headers=headers(user), json={"name": "Blocked"}).status_code == 403
+
+
+def test_signup_login_and_profile_lifecycle(setup):
+    client, session, admin, user, city = setup
+    details = {"name": "Asha", "email": "ASHA@example.org", "password": "a-long-test-passphrase"}
+    assert client.post("/api/auth/signup", json={**details, "role": "ADMIN"}).status_code == 422
+    created = client.post("/api/auth/signup", json=details)
+    assert created.status_code == 201, created.text
+    assert created.json()["user"]["role"] == "USER"
+    assert client.post("/api/auth/signup", json=details).status_code == 409
+    signed_in = client.post("/api/auth/login", json={"email": "asha@example.org", "password": details["password"]})
+    assert signed_in.status_code == 200
+    bearer = {"Authorization": "Bearer " + signed_in.json()["access_token"]}
+    assert client.patch("/api/auth/me", headers=bearer, json={"name": "Asha Rao"}).status_code == 200
+    assert client.get("/api/auth/me", headers=bearer).json()["name"] == "Asha Rao"
+    assert client.get("/api/admin/users", headers=bearer).status_code == 403
 
 
 def test_operational_reports_search_detail_revision_and_audit(setup):
@@ -324,11 +382,12 @@ def test_admin_routes_check_live_role_and_deactivation(setup):
 
 def test_trip_creation_binds_actor_and_all_resource_guards(setup):
     client, session, admin, user, city = setup
+    start = date.today() + timedelta(days=30)
     payload = {
         "city_id": str(city.id),
         "days": 2,
-        "start_date": "2026-11-01",
-        "end_date": "2026-11-02",
+        "start_date": start.isoformat(),
+        "end_date": (start + timedelta(days=1)).isoformat(),
         "arrival_place": "Jaipur",
         "purposes": ["leisure"],
         "preferences": ["heritage"],

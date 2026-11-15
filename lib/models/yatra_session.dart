@@ -2,15 +2,12 @@ import 'package:flutter/foundation.dart';
 
 import 'trip_draft.dart';
 
-/// UI-only authentication state.
-///
-/// This is a presentation-layer signal only. It does not implement or claim
-/// real authentication, token management, or backend account binding.
-/// Supabase Auth integration (ADR-001) is the planned production path.
+/// Presentation state supplied by AuthController after local JWT verification.
+/// Authentication and token ownership remain in AuthController, not this model.
 enum YatraAuthMode { guest, signedIn }
 
-/// Session-only UI state. Backend records remain authoritative; this is not
-/// account storage and does not claim to restore trips after an app restart.
+/// Presentation cache. The account library supplies durable preferences and trips.
+/// This list contains opened snapshots rather than the complete server library.
 class YatraSession extends ChangeNotifier {
   YatraSession._();
   static final instance = YatraSession._();
@@ -18,10 +15,30 @@ class YatraSession extends ChangeNotifier {
   List<TripDraft> get trips => List.unmodifiable(_trips);
   String name = 'Traveller';
   String pace = 'Balanced';
+  final Set<String> favorites = {};
+  final Set<String> interests = {};
+  String libraryStatus = 'Preferences are stored on this device.';
+
+  void applyLibrary(Map<String, dynamic> value, {String? status}) {
+    favorites
+      ..clear()
+      ..addAll((value['favorites'] as List? ?? []).cast<String>());
+    interests
+      ..clear()
+      ..addAll((value['interests'] as List? ?? []).cast<String>());
+    pace = value['pace'] as String? ?? 'Balanced';
+    if (status != null) libraryStatus = status;
+    notifyListeners();
+  }
+
+  Map<String, dynamic> get library => {
+    'favorites': favorites.toList()..sort(),
+    'interests': interests.toList()..sort(),
+    'pace': pace,
+  };
 
   // ── Auth-mode UI state ──────────────────────────────────────────────────
-  // [PARTIAL] UI-only. Does NOT perform real authentication or account sync.
-  // Real auth (Supabase JWT) is planned — see ADR-001 and PROJECT_CONTEXT.md.
+  // UI identity only; verification and persistence belong to the controllers.
   YatraAuthMode authMode = YatraAuthMode.guest;
 
   /// Display email shown in the profile header when a sign-in UI has been used.
@@ -38,8 +55,7 @@ class YatraSession extends ChangeNotifier {
   }
 
   /// Record a UI-level sign-in state. Does NOT call any backend or verify identity.
-  /// Only use after a real auth provider (Supabase/Google) has returned a verified token.
-  /// [PARTIAL] — backend token binding not yet implemented.
+  /// AuthController calls this only after accepting a verified local JWT session.
   void markSignedIn({required String email, required String displayName}) {
     authMode = YatraAuthMode.signedIn;
     displayEmail = email;
@@ -49,10 +65,13 @@ class YatraSession extends ChangeNotifier {
 
   /// Sign out: revert to guest mode and clear display email.
   void signOut() {
+    favorites.clear();
+    interests.clear();
     authMode = YatraAuthMode.guest;
     displayEmail = null;
     name = 'Traveller';
     pace = 'Balanced';
+    libraryStatus = 'Preferences are stored on this device.';
     notifyListeners();
   }
 
@@ -65,6 +84,7 @@ class YatraSession extends ChangeNotifier {
       0,
       TripDraft(
         tripId: trip.tripId,
+        title: trip.title,
         creationRequestId: trip.creationRequestId,
         destination: trip.destination,
         startDate: trip.startDate,
@@ -103,6 +123,11 @@ class YatraSession extends ChangeNotifier {
 
   void clearRecentTrips() {
     _trips.clear();
+    notifyListeners();
+  }
+
+  void forgetTrip(String id) {
+    _trips.removeWhere((trip) => trip.tripId == id);
     notifyListeners();
   }
 }

@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../data/popular_destinations.dart';
 import '../../models/yatra_session.dart';
+import '../../models/auth_controller.dart';
+import '../../models/library_controller.dart';
+import '../../services/trip_library_service.dart';
 import '../../widgets/yatra_bottom_navigation.dart';
 import '../account/account_screens.dart';
 import '../create_trip/destination_selection_screen.dart';
@@ -17,21 +20,44 @@ import 'widgets/home_style.dart';
 import 'widgets/where_next_card.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({this.library, super.key});
+  final LibraryController? library;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _scrollController = ScrollController();
   // Guest favorites are intentionally empty until the traveller chooses one.
-  final Set<String> _favorites = {};
+  final Set<String> _favorites = YatraSession.instance.favorites;
   int _selectedDestination = 0;
+  LibraryController get _library =>
+      widget.library ?? LibraryController.instance;
 
-  void _toggleFavorite(String name) => setState(() {
-    if (!_favorites.add(name)) _favorites.remove(name);
-  });
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _library.restore();
+    AccountTripBackupWorker.instance.start();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _library.restore(refresh: true);
+      AccountTripBackupWorker.instance.sync();
+    }
+  }
+
+  void _toggleFavorite(String name) async {
+    final error = await _library.toggleFavorite(name);
+    if (mounted && error != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
 
   void _openCreateTrip({String? destination}) {
     Navigator.of(context).push(
@@ -44,6 +70,12 @@ class _HomeScreenState extends State<HomeScreen> {
   void _continueTrip() {
     final trips = YatraSession.instance.trips;
     if (trips.isEmpty) {
+      if (AuthController.instance.signedIn) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const TripHistoryScreen()),
+        );
+        return;
+      }
       _openCreateTrip();
       return;
     }
@@ -81,6 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _scrollController.dispose();
     super.dispose();
   }
@@ -208,6 +241,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   SizedBox(height: 14 * scale),
                   ContinuePlanningCard(
                     trip: YatraSession.instance.trips.firstOrNull,
+                    browseLibrary:
+                        AuthController.instance.signedIn &&
+                        !AuthController.instance.isAdmin &&
+                        YatraSession.instance.trips.isEmpty,
                     onContinue: _continueTrip,
                   ),
                   SizedBox(height: 30 * scale),
@@ -234,9 +271,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             onTap: () => _openCreateTrip(
                               destination: _popularDestinations[i].name,
                             ),
-                            onFavorite: () => _toggleFavorite(
-                              _popularDestinations[i].name,
-                            ),
+                            onFavorite: () =>
+                                _toggleFavorite(_popularDestinations[i].name),
                           ),
                         ),
                         SizedBox(width: 20 * scale),

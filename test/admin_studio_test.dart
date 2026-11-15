@@ -101,8 +101,18 @@ void main() {
         MaterialApp(home: AdminDashboardScreen(repository: repository)),
       );
       await tester.pumpAndSettle();
-      expect(find.text('37'), findsOneWidget);
       expect(find.textContaining('Last refreshed'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('37'),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('37'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('Canonical could not refresh'),
+        -150,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(
         find.textContaining('Canonical could not refresh'),
         findsOneWidget,

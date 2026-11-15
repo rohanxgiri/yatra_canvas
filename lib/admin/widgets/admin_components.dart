@@ -176,12 +176,14 @@ class AdminMetricCard extends StatelessWidget {
     required this.scope,
     required this.icon,
     this.onTap,
+    this.compact = false,
     super.key,
   });
   final String title, scope;
   final Object? value;
   final IconData icon;
   final VoidCallback? onTap;
+  final bool compact;
   @override
   Widget build(BuildContext context) => Card(
     elevation: 0,
@@ -194,25 +196,26 @@ class AdminMetricCard extends StatelessWidget {
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: EdgeInsets.all(compact ? 14 : 18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: YCStyle.surfaceBlue,
-                    borderRadius: BorderRadius.circular(12),
+            if (!compact)
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: YCStyle.surfaceBlue,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(icon, color: YCStyle.blue, size: 20),
                   ),
-                  child: Icon(icon, color: YCStyle.blue, size: 20),
-                ),
-                const Spacer(),
-                if (onTap != null) const Icon(Icons.arrow_forward, size: 16),
-              ],
-            ),
-            const SizedBox(height: 14),
+                  const Spacer(),
+                  if (onTap != null) const Icon(Icons.arrow_forward, size: 16),
+                ],
+              ),
+            if (!compact) const SizedBox(height: 14),
             Text(
               value == null ? 'Unavailable' : '$value',
               style: YCStyle.sectionTitle.copyWith(

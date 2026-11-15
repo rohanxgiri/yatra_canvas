@@ -747,3 +747,37 @@ are rejected rather than downgraded. Guest online storage shares the existing gu
 Native guest SQLite records remain device local; session presentation history is not durable.
 Further authentication development is postponed. This correction adds no schema, pipeline,
 provider or deployment change. Admin presentation changes use local tokens and existing APIs.
+
+### Account development resumed, 2026-11-14
+
+`[IMPLEMENTED]` The user's new account/profile request resumes the bounded local JWT
+slice under ADR-028. Optional guest planning remains available. Profile editing uses
+the existing registered `users.name` field through authenticated `PATCH /api/auth/me`.
+Only the caller's name is writable; role, email, password and account identity cannot
+be changed through that endpoint. The ephemeral showcase principal stays read only.
+The dedicated online admin form checks the returned role before saving a session;
+server live role/activity checks remain authoritative. No identity provider, table,
+migration, environment variable or production deployment is introduced.
+`[PARTIAL]` Production identity lifecycle remains separate. Synced preferences follow below.
+
+### Account library accepted direction, 2026-11-15
+
+`[IMPLEMENTED]` Release review requires explicit RLS and revoked Supabase API-role
+privileges for these private tables, including fresh metadata creation. FastAPI's
+local JWT accounts remain the ownership boundary; no `auth.uid()` policy is invented.
+The user's later instruction to push and apply the changes authorizes the separate
+deployment task, including its backed-up additive migration. This does not change the
+rule against applying production migrations during ordinary repository development.
+
+`[IMPLEMENTED]` The user's approval of My Trips and durable preferences extends the
+current local JWT architecture. Keep existing canonical Trip IDs; store owner scoped
+library state and private native prepared city snapshots in additive account tables.
+Pack string identities must not be converted into canonical provider records. Preserve
+guest/device namespaces without implicit account adoption. Expected revisions reject
+competing writes; dirty local records survive failed upload. Offer explicit preservation
+of a device copy or replacement from the account. Trash is recoverable metadata, never
+physical row deletion. Copy identities are retry safe and clear route/execution state.
+Favourites retain existing destination names. Account preference writes require connection;
+native guest values persist separately. This introduces no provider or environment variable.
+`[PARTIAL]` Migration/deployment and physical multi device checks remain separate.
+See [spec](specs/0003-account-library.md) and [evidence](ACCOUNT_LIBRARY_IMPLEMENTATION.md).

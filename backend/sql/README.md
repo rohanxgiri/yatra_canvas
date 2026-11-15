@@ -101,12 +101,34 @@ the catalog before continuing.
 15. `add_provider_cooldowns.sql`
 16. `add_place_opening_hours_updated_at.sql`
 17. `add_city_identity_and_sources.sql`
+18. `add_account_library.sql`
+
+`[IMPLEMENTED]` The explicitly authorized 2026-11-15 deployment applied the account
+library migration after a private `public` schema/data backup and three isolated
+PostgreSQL tests. RLS and API-role privilege denial were verified; existing trip/day/
+selection counts were unchanged. Metadata creation installs the same private boundary.
+This supersedes the earlier SQLite-only verification note below. See
+`docs/RELEASE_2026-11-15.md` from the repository root.
+
+`[IMPLEMENTED]` The account library script adds `account_preferences` and
+`account_trip_entries` after `users` exists, without rewriting legacy records.
+`[PARTIAL]` It has only been executed in isolated SQLite tests during repository work;
+PostgreSQL staging and any production application require separate review/authorization.
+The new backend version requires these tables even for signed in online trip access.
+Guests retain the existing resource path without this metadata lookup.
 
 `repair_current_schema_parity.sql` is a convergence repair for the older provider and route
 scripts. On the currently configured database its effects are already present, so rerunning the
 historical chain adds no value and makes execution history harder to understand.
 
 ## Rollback files
+
+`[IMPLEMENTED]` `rollback_account_library.sql` preserves both new tables by renaming
+them to `_archive` names, failing if those archives already exist. Stop writers and use
+the preceding app/backend version with rollback. To recover, rename the archives back
+before enabling the feature. Do not rerun the forward script while archives await
+restoration, because that would create empty replacement tables. Existing trip/user
+records are never removed by this rollback.
 
 Files beginning with `rollback_` remove schema and may discard data. They are recovery tools for
 their matching forward migration, not later steps in the sequence. Use one only as part of a

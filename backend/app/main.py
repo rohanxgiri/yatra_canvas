@@ -14,6 +14,7 @@ from app.core.request_context import RequestIdMiddleware
 from app.core.trip_access import require_trip_access
 from app.database import create_db_and_tables
 from app.routers import (
+    account_library,
     admin,
     admin_operations,
     auth,
@@ -79,6 +80,7 @@ app.add_middleware(
 app.add_middleware(RequestIdMiddleware)
 
 app.include_router(auth.router)
+app.include_router(account_library.router)
 app.include_router(admin.router)
 app.include_router(admin_operations.router)
 app.include_router(cities.router)

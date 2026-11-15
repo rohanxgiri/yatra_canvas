@@ -14,6 +14,8 @@ class AdminCollectionScreen extends StatefulWidget {
     required this.repository,
     required this.onOpen,
     this.query = const {},
+    this.initialFilters = const {},
+    this.detailBuilder,
     this.filters = const {},
     this.advancedFilters = const {},
     this.titleFor,
@@ -22,19 +24,25 @@ class AdminCollectionScreen extends StatefulWidget {
     super.key,
   });
   final String title, path, emptyMessage;
+  final Widget Function(Map<String, dynamic>)? detailBuilder;
   final AdminRepository repository;
-  final Map<String, String> query;
+  final Map<String, String> query, initialFilters;
   final Map<String, List<String>> filters;
   final Map<String, String> advancedFilters;
-  final void Function(BuildContext, Map<String, dynamic>) onOpen;
+  final FutureOr<void> Function(BuildContext, Map<String, dynamic>) onOpen;
   final String Function(Map<String, dynamic>)? titleFor, subtitleFor;
   @override
   State<AdminCollectionScreen> createState() => _AdminCollectionScreenState();
 }
 
 class _AdminCollectionScreenState extends State<AdminCollectionScreen> {
+  Map<String, dynamic>? _selected;
+  bool get _split =>
+      MediaQuery.sizeOf(context).width >= 1200 &&
+      MediaQuery.textScalerOf(context).scale(14) < 22;
   final _search = TextEditingController();
   final _filters = <String, String>{};
+  final _cityNames = <String, String>{};
   final _rows = <Map<String, dynamic>>[];
   Map<String, String> _loadedQuery = {};
   Timer? _debounce;
@@ -46,6 +54,7 @@ class _AdminCollectionScreenState extends State<AdminCollectionScreen> {
   @override
   void initState() {
     super.initState();
+    _filters.addAll(widget.initialFilters);
     _load();
   }
 
@@ -103,12 +112,23 @@ class _AdminCollectionScreenState extends State<AdminCollectionScreen> {
     }
   }
 
+  Future<void> _openRecord(Map<String, dynamic> row) async {
+    if (_split && widget.detailBuilder != null) {
+      setState(() => _selected = row);
+      return;
+    }
+    await widget.onOpen(context, row);
+    if (mounted) await _load();
+  }
+
   Future<void> _editFilters() async {
     final applied = await showModalBottomSheet<Map<String, String>>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => _CollectionFilters(
+        cityNames: _cityNames,
+        repository: widget.repository,
         title: widget.title,
         labels: widget.advancedFilters,
         initial: _filters,
@@ -138,173 +158,278 @@ class _AdminCollectionScreenState extends State<AdminCollectionScreen> {
         ),
       ],
     ),
-    body: Column(
+    body: Row(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-          child: TextField(
-            controller: _search,
-            decoration: InputDecoration(
-              hintText: 'Search ${widget.title.toLowerCase()}',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: _search.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear search',
-                      onPressed: () {
-                        _debounce?.cancel();
-                        _search.clear();
-                        _load();
-                      },
-                      icon: const Icon(Icons.close),
-                    ),
-            ),
-            onChanged: (_) {
-              // Invalidate the previous request immediately, including the
-              // debounce interval before the replacement request starts.
-              ++_sequence;
-              _debounce?.cancel();
-              setState(() {});
-              _debounce = Timer(
-                const Duration(milliseconds: 350),
-                () => _load(),
-              );
-            },
-          ),
-        ),
-        if (widget.filters.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                for (final filter in widget.filters.entries)
-                  SizedBox(
-                    width: (MediaQuery.sizeOf(context).width - 40).clamp(
-                      120,
-                      260,
-                    ),
-                    child: DropdownButtonFormField<String>(
-                      key: ValueKey(
-                        '${filter.key}:${_filters[filter.key] ?? ''}',
-                      ),
-                      decoration: InputDecoration(labelText: label(filter.key)),
-                      isExpanded: true,
-                      menuMaxHeight: 320,
-                      initialValue: _filters[filter.key] ?? '',
-                      hint: Text(label(filter.key)),
-                      items: [
-                        DropdownMenuItem(
-                          value: '',
-                          child: Text(
-                            'All ${label(filter.key)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+        Expanded(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                child: TextField(
+                  controller: _search,
+                  decoration: InputDecoration(
+                    hintText: 'Search ${widget.title.toLowerCase()}',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _search.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear search',
+                            onPressed: () {
+                              _debounce?.cancel();
+                              _search.clear();
+                              _load();
+                            },
+                            icon: const Icon(Icons.close),
+                          ),
+                  ),
+                  onChanged: (_) {
+                    // Invalidate the previous request immediately, including the
+                    // debounce interval before the replacement request starts.
+                    ++_sequence;
+                    _debounce?.cancel();
+                    setState(() {});
+                    _debounce = Timer(
+                      const Duration(milliseconds: 350),
+                      () => _load(),
+                    );
+                  },
+                ),
+              ),
+              if (widget.filters.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      for (final filter in widget.filters.entries)
+                        SizedBox(
+                          width: (MediaQuery.sizeOf(context).width - 40).clamp(
+                            120,
+                            260,
+                          ),
+                          child: DropdownButtonFormField<String>(
+                            key: ValueKey(
+                              '${filter.key}:${_filters[filter.key] ?? ''}',
+                            ),
+                            decoration: InputDecoration(
+                              labelText: label(filter.key),
+                            ),
+                            isExpanded: true,
+                            menuMaxHeight: 320,
+                            initialValue: _filters[filter.key] ?? '',
+                            hint: Text(label(filter.key)),
+                            items: [
+                              DropdownMenuItem(
+                                value: '',
+                                child: Text(
+                                  'All ${label(filter.key)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              for (final value in filter.value)
+                                DropdownMenuItem(
+                                  value: value,
+                                  child: Text(
+                                    label(value),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                            onChanged: (value) {
+                              _debounce?.cancel();
+                              _filters[filter.key] = value ?? '';
+                              _load();
+                            },
                           ),
                         ),
-                        for (final value in filter.value)
-                          DropdownMenuItem(
-                            value: value,
-                            child: Text(
-                              label(value),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                      ],
-                      onChanged: (value) {
-                        _debounce?.cancel();
-                        _filters[filter.key] = value ?? '';
-                        _load();
-                      },
+                    ],
+                  ),
+                ),
+              if (_inventoryProblems > 0)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: AdminNotice(
+                    '$_inventoryProblems release metadata files are unreadable or invalid. This list contains readable releases only.',
+                    error: true,
+                  ),
+                ),
+              Expanded(
+                child: _loading && _rows.isEmpty
+                    ? const Center(child: CircularProgressIndicator())
+                    : _error != null && _rows.isEmpty
+                    ? AdminError(error: _error!, retry: () => _load())
+                    : RefreshIndicator(
+                        onRefresh: () => _load(),
+                        child: ListView.builder(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          itemCount: _rows.length + 1,
+                          itemBuilder: (context, index) {
+                            if (index == _rows.length) {
+                              if (_error != null) {
+                                return AdminError(
+                                  error: _error!,
+                                  retry: () => _load(append: _failedAppend),
+                                );
+                              }
+                              if (_rows.isEmpty) {
+                                return AdminEmpty(widget.emptyMessage);
+                              }
+                              if (_paging || _loading) {
+                                return const Padding(
+                                  padding: EdgeInsets.all(20),
+                                  child: Center(
+                                    child: CircularProgressIndicator(),
+                                  ),
+                                );
+                              }
+                              return _more
+                                  ? Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 20,
+                                      ),
+                                      child: OutlinedButton(
+                                        onPressed: () => _load(append: true),
+                                        child: const Text('Load more'),
+                                      ),
+                                    )
+                                  : const SizedBox(height: 24);
+                            }
+                            final row = _rows[index];
+                            if (MediaQuery.sizeOf(context).width >= 1000 &&
+                                MediaQuery.textScalerOf(context).scale(14) <
+                                    22) {
+                              return Column(
+                                children: [
+                                  if (index == 0)
+                                    const Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 12,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(child: Text('Record')),
+                                          Expanded(
+                                            flex: 2,
+                                            child: Text('Details'),
+                                          ),
+                                          SizedBox(
+                                            width: 90,
+                                            child: Text('Review'),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  Material(
+                                    color: index.isEven
+                                        ? YCStyle.surface
+                                        : YCStyle.surfaceBlue,
+                                    child: InkWell(
+                                      onTap: () async {
+                                        await _openRecord(row);
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(16),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                widget.titleFor?.call(row) ??
+                                                    '${row['name'] ?? row['trip_name'] ?? row['id']}',
+                                                style: YCStyle.cardTitle,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 16),
+                                            Expanded(
+                                              flex: 2,
+                                              child: Text(
+                                                widget.subtitleFor?.call(row) ??
+                                                    '${row['status'] ?? row['email'] ?? row['state'] ?? ''}',
+                                                style: YCStyle.secondary,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 16),
+                                            const SizedBox(
+                                              width: 90,
+                                              child: Icon(Icons.arrow_forward),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            }
+                            return Card(
+                              elevation: 0,
+                              margin: const EdgeInsets.only(bottom: 10),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                side: const BorderSide(color: YCStyle.border),
+                              ),
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 8,
+                                ),
+                                title: Text(
+                                  widget.titleFor?.call(row) ??
+                                      '${row['name'] ?? row['trip_name'] ?? row['action'] ?? row['id']}',
+                                  style: YCStyle.cardTitle,
+                                ),
+                                subtitle: Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: Text(
+                                    widget.subtitleFor?.call(row) ??
+                                        '${row['state'] ?? row['email'] ?? row['status'] ?? ''}',
+                                    style: YCStyle.secondary,
+                                  ),
+                                ),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () => _openRecord(row),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+        if (_selected != null && _split && widget.detailBuilder != null) ...[
+          const VerticalDivider(width: 1),
+          SizedBox(
+            width: (MediaQuery.sizeOf(context).width * .42).clamp(420, 600),
+            child: Column(
+              children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: IconButton(
+                    tooltip: 'Close details',
+                    onPressed: () {
+                      setState(() => _selected = null);
+                      _load();
+                    },
+                    icon: const Icon(Icons.close),
+                  ),
+                ),
+                Expanded(
+                  child: Navigator(
+                    key: ValueKey('detail-${_selected!['id']}'),
+                    onGenerateRoute: (_) => MaterialPageRoute<void>(
+                      builder: (_) => widget.detailBuilder!(_selected!),
                     ),
                   ),
+                ),
               ],
             ),
           ),
-        if (_inventoryProblems > 0)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: AdminNotice(
-              '$_inventoryProblems release metadata files are unreadable or invalid. This list contains readable releases only.',
-              error: true,
-            ),
-          ),
-        Expanded(
-          child: _loading && _rows.isEmpty
-              ? const Center(child: CircularProgressIndicator())
-              : _error != null && _rows.isEmpty
-              ? AdminError(error: _error!, retry: () => _load())
-              : RefreshIndicator(
-                  onRefresh: () => _load(),
-                  child: ListView.builder(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    itemCount: _rows.length + 1,
-                    itemBuilder: (context, index) {
-                      if (index == _rows.length) {
-                        if (_error != null) {
-                          return AdminError(
-                            error: _error!,
-                            retry: () => _load(append: _failedAppend),
-                          );
-                        }
-                        if (_rows.isEmpty) {
-                          return AdminEmpty(widget.emptyMessage);
-                        }
-                        if (_paging || _loading) {
-                          return const Padding(
-                            padding: EdgeInsets.all(20),
-                            child: Center(child: CircularProgressIndicator()),
-                          );
-                        }
-                        return _more
-                            ? Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 20,
-                                ),
-                                child: OutlinedButton(
-                                  onPressed: () => _load(append: true),
-                                  child: const Text('Load more'),
-                                ),
-                              )
-                            : const SizedBox(height: 24);
-                      }
-                      final row = _rows[index];
-                      return Card(
-                        elevation: 0,
-                        margin: const EdgeInsets.only(bottom: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: const BorderSide(color: YCStyle.border),
-                        ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 8,
-                          ),
-                          title: Text(
-                            widget.titleFor?.call(row) ??
-                                '${row['name'] ?? row['trip_name'] ?? row['action'] ?? row['id']}',
-                            style: YCStyle.cardTitle,
-                          ),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(
-                              widget.subtitleFor?.call(row) ??
-                                  '${row['state'] ?? row['email'] ?? row['status'] ?? ''}',
-                              style: YCStyle.secondary,
-                            ),
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => widget.onOpen(context, row),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-        ),
+        ],
       ],
     ),
   );
@@ -312,17 +437,22 @@ class _AdminCollectionScreenState extends State<AdminCollectionScreen> {
 
 class _CollectionFilters extends StatefulWidget {
   const _CollectionFilters({
+    required this.cityNames,
+    required this.repository,
     required this.title,
     required this.labels,
     required this.initial,
   });
   final String title;
+  final AdminRepository repository;
+  final Map<String, String> cityNames;
   final Map<String, String> labels, initial;
   @override
   State<_CollectionFilters> createState() => _CollectionFiltersState();
 }
 
 class _CollectionFiltersState extends State<_CollectionFilters> {
+  Map<String, String> get _cityNames => widget.cityNames;
   late final controllers = {
     for (final key in widget.labels.keys)
       key: TextEditingController(
@@ -358,15 +488,40 @@ class _CollectionFiltersState extends State<_CollectionFilters> {
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: TextField(
-                controller: controllers[entry.key],
-                readOnly: entry.key == 'since',
+                controller: entry.key == 'city_id'
+                    ? null
+                    : controllers[entry.key],
+                readOnly: entry.key == 'since' || entry.key == 'city_id',
                 decoration: InputDecoration(
-                  labelText: entry.value,
+                  hintText: entry.key == 'city_id'
+                      ? _cityNames[controllers[entry.key]!.text] ??
+                            'Choose destination'
+                      : null,
+                  labelText: entry.key == 'city_id'
+                      ? 'Destination'
+                      : entry.value,
+                  helperText: entry.key == 'city_id'
+                      ? _cityNames[controllers[entry.key]!.text] ??
+                            'Choose a backend destination'
+                      : null,
                   suffixIcon: entry.key == 'since'
                       ? const Icon(Icons.calendar_today_outlined)
                       : null,
                 ),
-                onTap: entry.key == 'since'
+                onTap: entry.key == 'city_id'
+                    ? () async {
+                        final city = await showSearch<Map<String, dynamic>>(
+                          context: context,
+                          delegate: _DestinationSearch(widget.repository),
+                        );
+                        if (city != null && city.isNotEmpty && mounted) {
+                          setState(() {
+                            controllers[entry.key]!.text = '${city['id']}';
+                            _cityNames['${city['id']}'] = '${city['name']}';
+                          });
+                        }
+                      }
+                    : entry.key == 'since'
                     ? () async {
                         final date = await showDatePicker(
                           context: context,
@@ -407,4 +562,68 @@ class _CollectionFiltersState extends State<_CollectionFilters> {
       ),
     ),
   );
+}
+
+class _DestinationSearch extends SearchDelegate<Map<String, dynamic>> {
+  _DestinationSearch(this.repository)
+    : super(searchFieldLabel: 'Search destinations');
+  final AdminRepository repository;
+  Future<AdminPage>? _pending;
+  String? _loaded;
+  @override
+  List<Widget> buildActions(BuildContext context) => [
+    IconButton(
+      tooltip: 'Clear search',
+      onPressed: () => query = '',
+      icon: const Icon(Icons.close),
+    ),
+  ];
+  @override
+  Widget buildLeading(BuildContext context) => IconButton(
+    tooltip: 'Back',
+    onPressed: () => close(context, <String, dynamic>{}),
+    icon: const Icon(Icons.arrow_back),
+  );
+  @override
+  Widget buildSuggestions(BuildContext context) => _results(context);
+  @override
+  Widget buildResults(BuildContext context) => _results(context);
+  Widget _results(BuildContext context) {
+    if (_pending == null || _loaded != query) {
+      _loaded = query;
+      _pending = repository.list('destinations', query: {'q': query});
+    }
+    return FutureBuilder<AdminPage>(
+      future: _pending,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return AdminError(
+            error: snapshot.error!,
+            retry: () {
+              _pending = null;
+              showResults(context);
+            },
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.data!.items.isEmpty) {
+          return const AdminEmpty('No backend destinations match this search.');
+        }
+        return ListView(
+          children: [
+            for (final city in snapshot.data!.items)
+              ListTile(
+                title: Text('${city['name']}'),
+                subtitle: Text(
+                  '${city['state'] ?? ''} ${city['country'] ?? ''}',
+                ),
+                onTap: () => close(context, city),
+              ),
+          ],
+        );
+      },
+    );
+  }
 }

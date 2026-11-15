@@ -1179,7 +1179,12 @@ def list_admin_reports(
     )
 
     if status_filter:
-        statement = statement.where(PlaceReport.status == status_filter.upper())
+        report_status = status_filter.upper()
+        statement = statement.where(
+            PlaceReport.status.in_(["OPEN", "REVIEWING"])
+            if report_status == "UNRESOLVED"
+            else PlaceReport.status == report_status
+        )
     if reason:
         statement = statement.where(PlaceReport.reason == reason)
     if city_id:

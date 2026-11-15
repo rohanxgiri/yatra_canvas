@@ -2,6 +2,24 @@
 
 Last reviewed: 2026-10-15
 
+## Account library slice, 2026-11-15
+
+`[IMPLEMENTED]` The authorized release applied the additive account migration with a
+private backup and PostgreSQL permission/concurrency checks. Publication and hosted
+acceptance are recorded in [release verification](RELEASE_2026-11-15.md); historical
+unapplied migration notes below describe the preceding repository-only stage.
+
+`[IMPLEMENTED]` Owner scoped My Trips, pagination, rename, archive, recoverable Trash,
+retry safe duplication and durable favourites/pace/interests are in repository. Native
+prepared city backups preserve selections/day windows/routes; revision conflicts retain
+device data and offer explicit recovery. Guest data remains separate. See
+[delivery evidence](ACCOUNT_LIBRARY_IMPLEMENTATION.md).
+`[PARTIAL]` Hosted migration/backend/client deployment, PostgreSQL staging acceptance
+and physical multi device acceptance remain open. This advances the account lifecycle
+portion of Phase 2 and supersedes the older open server history/preferences notes below;
+the whole phase remains partial. `[PLANNED]` Managed identity, email reset, sharing,
+notification delivery, permanent deletion and a versioned migration runner remain separate.
+
 ## Hosted Android testing slice, 2026-10-14
 
 `[IMPLEMENTED]` Hosted release API defaults, safe GET retry, reproducible regular APK build,
@@ -66,6 +84,12 @@ Acceptance criteria:
 
 ## Phase 2 — Versioned migrations, identity, and complete trip lifecycle
 
+`[IMPLEMENTED]` Admin usability delivery, 2026-11-15: action first dashboard,
+unresolved report and failed job queues, wide review panes, named destination filters,
+clearer account details and operator reasons reuse existing protected APIs. No migration,
+provider or publication workflow is introduced. `[PLANNED]` Task assignment, saved views,
+bulk actions, job retries and planner replay remain separate backend work.
+
 ### Integrated admin delivery, 2026-10-07
 
 `[IMPLEMENTED]` Login/signup, honest password reset entry, role gate, native secure sessions,
@@ -90,8 +114,10 @@ planned.
 `[IMPLEMENTED]` Priority correction, 2026-10-12: guest planning is the default after onboarding,
 without tokens or `ALLOW_DEV_GUEST`. Admin authorization remains separate. Current delivery
 focuses on admin UI usability, preserving Home, Explore, the backend planner and offline packs.
-`[PLANNED]` Further account/authentication development is postponed; no new migration or
-pipeline is part of this correction.
+`[IMPLEMENTED]` The 2026-11-14 user request resumes a bounded account slice: guest
+account entry repair, explicit online admin entry, persisted display name editing, and
+profile UI improvements. It reuses local JWT accounts and adds no migration or provider.
+`[PLANNED]` Broader production identity lifecycle and synced travel preferences remain open.
 
 Scope: adopt an ordered migration workflow; integrate Supabase Auth; add an application profile
 only if product needs require it; create authenticated trip create/read/update flows; persist

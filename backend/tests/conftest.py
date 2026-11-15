@@ -5,6 +5,11 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import create_engine
 
 
+def pytest_addoption(parser):
+    parser.addoption('--library-postgres-port', type=int, default=None,
+                     help='Run account-library PostgreSQL tests on a disposable localhost cluster.')
+
+
 @pytest.fixture(autouse=True)
 def isolated_startup_database(monkeypatch, request):
     from app.core.config import get_settings

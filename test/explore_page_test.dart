@@ -1,3 +1,7 @@
+import 'package:yatra_canvas/models/library_controller.dart';
+import 'package:yatra_canvas/models/auth_controller.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:yatra_canvas/models/yatra_session.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -32,9 +36,9 @@ Future<void> _pumpShell(
           size: Size(width, height),
           padding: const EdgeInsets.only(top: 28, bottom: 24),
         ),
-        child: const RepaintBoundary(
+        child: RepaintBoundary(
           key: ValueKey('shell-render'),
-          child: HomeScreen(),
+          child: HomeScreen(library: LibraryController(auth: AuthController.instance)),
         ),
       ),
     ),
@@ -59,6 +63,10 @@ Future<void> _pumpShell(
 }
 
 void main() {
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    YatraSession.instance.favorites.clear();
+  });
   testWidgets('Explore 393 px visual baseline', (tester) async {
     await _pumpShell(tester, 393);
     await tester.tap(_action('Explore'));

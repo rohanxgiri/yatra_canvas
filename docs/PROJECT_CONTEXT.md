@@ -3,6 +3,42 @@
 Last reviewed: 2026-10-15
 Last verified against repository: 2026-10-15
 
+## Account library, 2026-11-15
+
+`[IMPLEMENTED]` The user subsequently authorized publishing and applying this release.
+The additive account migration was applied after backup and PostgreSQL verification,
+with API-role privileges revoked and all existing trip/day/selection counts preserved.
+See [release verification](RELEASE_2026-11-15.md) for the current deployment state.
+
+`[IMPLEMENTED]` Repository code provides owner scoped My Trips with pagination,
+rename, archive, recoverable Trash and duplication. Online trips retain their identities.
+Native prepared city plans back up to private account snapshots and reopen on another
+device with the matching installed pack. Favourites, pace and interests persist locally
+for guests and through account preferences for travellers. Guest records are never
+silently adopted. See [delivery evidence](ACCOUNT_LIBRARY_IMPLEMENTATION.md).
+`[PARTIAL]` Hosted availability requires the additive account library migration and
+backend/client deployment. No production migration was applied. Web can manage account
+headers/preferences; prepared city restoration requires the native Android app.
+This delivery supersedes historical statements below that remote account history and
+synced preferences were unavailable. Managed identity and email reset remain open.
+
+## Account and profile update, 2026-11-14
+
+`[IMPLEMENTED]` The subsequent 2026-11-15 admin refinement prioritizes review work,
+adds filtered shortcuts, compact count cards, wide list/detail panes, destination search,
+structured account/health views and reasons for privileged account changes. See
+[admin usability delivery](ADMIN_USABILITY_UPDATE.md). `[PARTIAL]` Deployment and physical
+device acceptance remain separate from repository and emulator checks.
+
+`[IMPLEMENTED]` Optional guest account entry now opens sign in or signup even after
+guest mode has been selected. A dedicated online administrator sign in choice rejects
+traveller roles before session persistence. Public signup continues to create only USER
+accounts. Profiles have clearer account actions and an editor backed by the authenticated
+`PATCH /api/auth/me` endpoint, using the existing user name column and native secure session.
+Profile edits preserve account identity and navigation. See [validation](ACCOUNT_PROFILE_UPDATE.md).
+`[PARTIAL]` Synced travel preferences, password reset delivery and production identity
+lifecycle remain open. `[UNKNOWN]` Deployment parity for the new profile endpoint is unverified.
+
 `[IMPLEMENTED]` The 2026-10-14 Android delivery defaults release clients to the hosted Render
 backend, preserves explicit/development configuration and local Jaipur planning, adds bounded
 GET retries and reproducible build/install scripts, reopens persisted local trips through the

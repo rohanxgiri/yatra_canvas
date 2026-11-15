@@ -8,6 +8,8 @@ import '../../models/saved_place.dart';
 import '../../models/trip_start_location.dart';
 import '../../models/yatra_session.dart';
 import '../../models/auth_controller.dart';
+import '../../models/library_controller.dart';
+import 'my_trips_screen.dart';
 import '../../services/trip_service.dart';
 import '../../services/saved_place_service.dart';
 import '../../services/local_first_client.dart';
@@ -17,6 +19,7 @@ import '../../widgets/yc_scaffold.dart';
 import '../../widgets/selection_chip.dart';
 import '../../widgets/place_card.dart';
 import '../auth/account_entry_screen.dart';
+import 'edit_profile_screen.dart';
 import '../home/widgets/home_destination_card.dart';
 import '../home/widgets/yatra_refractive_glass.dart';
 import '../create_trip/destination_selection_screen.dart';
@@ -82,10 +85,12 @@ class _ProfileScreenState extends State<ProfileScreen>
     super.dispose();
   }
 
-  void _openAccountEntry() {
-    Navigator.of(
-      context,
-    ).push(YCRoutes.standard<void>(builder: (_) => const AccountEntryScreen()));
+  void _openAccountEntry({bool signup = false}) {
+    Navigator.of(context).push(
+      YCRoutes.standard<void>(
+        builder: (_) => AccountEntryScreen(signup: signup),
+      ),
+    );
   }
 
   void _signOut() {
@@ -107,7 +112,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           body: DecoratedBox(
             decoration: const BoxDecoration(gradient: YCStyle.canvas),
             child: SafeArea(
-              top: !widget.embedded,
+              top: true,
               bottom: false,
               child: FadeTransition(
                 opacity: _fade,
@@ -125,13 +130,53 @@ class _ProfileScreenState extends State<ProfileScreen>
                         ),
                         sliver: SliverList.list(
                           children: [
+                            Text('Your profile', style: YCStyle.title),
+                            const SizedBox(height: 6),
+                            Text(
+                              'A little about you. A world to explore.',
+                              style: YCStyle.secondary,
+                            ),
+                            const SizedBox(height: 20),
                             // ── Header ─────────────────────────────────────
                             _ProfileHeader(
                               name: session.name,
                               email: session.displayEmail,
                               isGuest: isGuest,
-                              onCreateAccount: _openAccountEntry,
+                              onCreateAccount: () =>
+                                  _openAccountEntry(signup: true),
+                              onEdit: () =>
+                                  _open(context, const EditProfileScreen()),
                             ),
+                            if (isGuest) ...[
+                              const SizedBox(height: 16),
+                              _LightCard(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      'Make it your canvas',
+                                      style: YCStyle.sectionTitle,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'Create your traveller profile, or sign in to your account.',
+                                      style: YCStyle.secondary,
+                                    ),
+                                    const SizedBox(height: 16),
+                                    FilledButton(
+                                      onPressed: () =>
+                                          _openAccountEntry(signup: true),
+                                      child: const Text('Create account'),
+                                    ),
+                                    TextButton(
+                                      onPressed: _openAccountEntry,
+                                      child: const Text('Sign in'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 20),
 
                             // ── Stats ──────────────────────────────────────
@@ -144,7 +189,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                             _YCRow(
                               icon: Icons.luggage_outlined,
                               title: 'My Trips',
-                              trailing: tripCount > 0 ? '$tripCount' : null,
+                              trailing: isGuest && tripCount > 0
+                                  ? '$tripCount'
+                                  : null,
                               onTap: () =>
                                   _open(context, const TripHistoryScreen()),
                             ),
@@ -211,13 +258,15 @@ class _ProfileScreenState extends State<ProfileScreen>
                               _YCRow(
                                 icon: Icons.person_add_outlined,
                                 title: 'Create account',
-                                onTap: _openAccountEntry,
+                                onTap: () => _openAccountEntry(signup: true),
                               ),
                             ] else ...[
                               _YCRow(
                                 icon: Icons.mail_outline_rounded,
                                 title: 'Account',
                                 subtitle: session.displayEmail ?? '',
+                                onTap: () =>
+                                    _open(context, const EditProfileScreen()),
                               ),
                               _YCRowDivider(),
                               _YCRow(
@@ -252,12 +301,14 @@ class _ProfileHeader extends StatelessWidget {
     required this.email,
     required this.isGuest,
     required this.onCreateAccount,
+    required this.onEdit,
   });
 
   final String name;
   final String? email;
   final bool isGuest;
   final VoidCallback onCreateAccount;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -322,16 +373,19 @@ class _ProfileHeader extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
-                    if (isGuest)
-                      IconButton(
-                        onPressed: onCreateAccount,
-                        tooltip: 'Account options',
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.white.withValues(alpha: .88),
-                          foregroundColor: YCStyle.blue,
-                        ),
-                        icon: const Icon(Icons.person_add_alt_1_rounded),
+                    IconButton(
+                      onPressed: isGuest ? onCreateAccount : onEdit,
+                      tooltip: isGuest ? 'Account options' : 'Edit profile',
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: .88),
+                        foregroundColor: YCStyle.blue,
                       ),
+                      icon: Icon(
+                        isGuest
+                            ? Icons.person_add_alt_1_rounded
+                            : Icons.edit_outlined,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 48),
@@ -383,7 +437,7 @@ class _StatsRow extends StatelessWidget {
           children: [
             _Stat(
               value: '$trips',
-              label: trips == 1 ? 'Trip' : 'Trips',
+              label: 'Opened',
               valueKey: const ValueKey('profile-trip-count'),
             ),
             _StatDivider(),
@@ -767,7 +821,11 @@ class _TripHistoryScreenState extends State<TripHistoryScreen> {
   void initState() {
     super.initState();
     _chooseFilter();
-    if (!kIsWeb || widget.loadOfflineTrips != null) _loadOffline();
+    final auth = widget.auth ?? AuthController.instance;
+    if ((!auth.signedIn || widget.loadOfflineTrips != null) &&
+        (!kIsWeb || widget.loadOfflineTrips != null)) {
+      _loadOffline();
+    }
   }
 
   void _chooseFilter() {
@@ -818,83 +876,92 @@ class _TripHistoryScreenState extends State<TripHistoryScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: YatraSession.instance,
-    builder: (context, _) {
-      final trips = YatraSession.instance.trips
-          .where((trip) => _status(trip) == _filter)
-          .toList();
-      return YCScaffold(
-        appBar: AppBar(title: const Text('Your trips')),
-        body: SafeArea(
-          top: false,
-          child: ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              Text('Every journey has a story.', style: YCStyle.title),
-              const SizedBox(height: 12),
-              Text(
-                'Trips opened or created during this session.',
-                style: YCStyle.secondary,
-              ),
-              const SizedBox(height: 24),
-              if (_loadingOffline && YatraSession.instance.trips.isEmpty)
-                const YCStateCard(
-                  title: 'Opening saved trips',
-                  message: 'Reading plans stored on this device.',
-                  loading: true,
-                ),
-              if (_offlineError != null)
-                YCStateCard(
-                  title: 'Saved trips could not load',
-                  message: _offlineError!,
-                  actionLabel: 'Retry',
-                  onAction: _loadOffline,
-                ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final label in ['Upcoming', 'Ongoing', 'Past'])
-                    SelectionChip(
-                      label: label,
-                      selected: _filter == label,
-                      onSelected: (_) => setState(() {
-                        _filterChanged = true;
-                        _filter = label;
-                      }),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              if (trips.isEmpty && !_loadingOffline && _offlineError == null)
-                _TripHistoryEmpty(
-                  title: _filter == 'Past'
-                      ? 'Memories start with a plan'
-                      : 'Room for your next journey',
-                  message: 'No ${_filter.toLowerCase()} trips in this session.',
-                  actionLabel: 'Plan a trip',
-                  onAction: () =>
-                      _open(context, const DestinationSelectionScreen()),
-                ),
-              for (final trip in trips) ...[
-                _LightCard(
-                  child: _YCRow(
-                    icon: Icons.route_outlined,
-                    title: trip.destination?.name ?? 'Your trip',
-                    subtitle:
-                        '${MaterialLocalizations.of(context).formatMediumDate(trip.startDate)} · ${trip.durationDays} days',
-                    onTap: () => _open(context, TripSummaryScreen(draft: trip)),
-                  ),
-                ),
+  Widget build(BuildContext context) {
+    final auth = widget.auth ?? AuthController.instance;
+    if (auth.signedIn && !auth.isAdmin && widget.loadOfflineTrips == null) {
+      return MyTripsScreen(auth: auth);
+    }
+    return ListenableBuilder(
+      listenable: YatraSession.instance,
+      builder: (context, _) {
+        final trips = YatraSession.instance.trips
+            .where((trip) => _status(trip) == _filter)
+            .toList();
+        return YCScaffold(
+          appBar: AppBar(title: const Text('Your trips')),
+          body: SafeArea(
+            top: false,
+            child: ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                Text('Every journey has a story.', style: YCStyle.title),
                 const SizedBox(height: 12),
+                Text(
+                  'Trips saved on this device or opened during this session.',
+                  style: YCStyle.secondary,
+                ),
+                const SizedBox(height: 24),
+                if (_loadingOffline && YatraSession.instance.trips.isEmpty)
+                  const YCStateCard(
+                    title: 'Opening saved trips',
+                    message: 'Reading plans stored on this device.',
+                    loading: true,
+                  ),
+                if (_offlineError != null)
+                  YCStateCard(
+                    title: 'Saved trips could not load',
+                    message: _offlineError!,
+                    actionLabel: 'Retry',
+                    onAction: _loadOffline,
+                  ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final label in ['Upcoming', 'Ongoing', 'Past'])
+                      SelectionChip(
+                        label: label,
+                        selected: _filter == label,
+                        onSelected: (_) => setState(() {
+                          _filterChanged = true;
+                          _filter = label;
+                        }),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                if (trips.isEmpty && !_loadingOffline && _offlineError == null)
+                  _TripHistoryEmpty(
+                    title: _filter == 'Past'
+                        ? 'Memories start with a plan'
+                        : 'Room for your next journey',
+                    message:
+                        'No ${_filter.toLowerCase()} trips in this session.',
+                    actionLabel: 'Plan a trip',
+                    onAction: () =>
+                        _open(context, const DestinationSelectionScreen()),
+                  ),
+                for (final trip in trips) ...[
+                  _LightCard(
+                    child: _YCRow(
+                      icon: Icons.route_outlined,
+                      title:
+                          trip.title ?? trip.destination?.name ?? 'Your trip',
+                      subtitle:
+                          '${MaterialLocalizations.of(context).formatMediumDate(trip.startDate)} · ${trip.durationDays} days',
+                      onTap: () =>
+                          _open(context, TripSummaryScreen(draft: trip)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-      );
-    },
-  );
+        );
+      },
+    );
+  }
 }
 
 class _TripHistoryEmpty extends StatelessWidget {
@@ -1305,110 +1372,175 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   @override
-  Widget build(BuildContext context) => YCScaffold(
-    appBar: AppBar(title: const Text('Settings')),
-    body: SafeArea(
-      top: false,
-      child: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Text('Make yourself at home.', style: YCStyle.title),
-          const SizedBox(height: 24),
-          Text('Your profile', style: YCStyle.sectionTitle),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            maxLength: 40,
-            decoration: const InputDecoration(labelText: 'Preferred name'),
-            onSubmitted: (value) {
-              YatraSession.instance.setName(value);
-              _notice('Name updated for this session.');
-            },
-          ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () {
-                YatraSession.instance.setName(_name.text);
-                _notice('Name updated for this session.');
-              },
-              child: const Text('Save name'),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text('Travel preferences', style: YCStyle.sectionTitle),
-          const SizedBox(height: 8),
-          Text('Default pace for new trips', style: YCStyle.secondary),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final pace in ['Relaxed', 'Balanced', 'Packed'])
-                SelectionChip(
-                  label: pace,
-                  selected: YatraSession.instance.pace == pace,
-                  onSelected: (_) =>
-                      setState(() => YatraSession.instance.setPace(pace)),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: YatraSession.instance,
+    builder: (context, _) => YCScaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            Text('Make yourself at home.', style: YCStyle.title),
+            const SizedBox(height: 24),
+            Text('Your profile', style: YCStyle.sectionTitle),
+            const SizedBox(height: 12),
+            if (AuthController.instance.signedIn)
+              _LightCard(
+                child: _YCRow(
+                  icon: Icons.person_outline,
+                  title: 'Edit profile',
+                  subtitle: YatraSession.instance.name,
+                  onTap: () => _open(context, const EditProfileScreen()),
                 ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          _LightCard(
-            child: Column(
-              children: [
-                _YCRow(
-                  icon: Icons.location_on_outlined,
-                  title: 'Location permissions',
-                  subtitle: 'Used only when you choose your current location',
-                  onTap: _locationSettings,
-                ),
-                _YCRowDivider(),
-                const _YCRow(
-                  icon: Icons.light_mode_outlined,
-                  title: 'Appearance',
-                  subtitle: 'YatraCanvas light appearance',
-                ),
-                _YCRowDivider(),
-                const _YCRow(
-                  icon: Icons.notifications_none,
-                  title: 'Notifications',
-                  subtitle: 'Trip notifications are not available yet',
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          _LightCard(
-            child: Column(
-              children: [
-                _YCRow(
-                  icon: Icons.history,
-                  title: 'Clear recent trip list',
-                  subtitle: 'Keeps your saved trip data intact',
-                  onTap: () {
-                    YatraSession.instance.clearRecentTrips();
-                    _notice(
-                      'Recent trip list cleared. Saved trip data was not deleted.',
-                    );
+              )
+            else ...[
+              TextField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                maxLength: 40,
+                decoration: const InputDecoration(labelText: 'Preferred name'),
+                onSubmitted: (value) {
+                  YatraSession.instance.setName(value);
+                  _notice('Name updated for this session.');
+                },
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () {
+                    YatraSession.instance.setName(_name.text);
+                    _notice('Name updated for this session.');
                   },
+                  child: const Text('Save name'),
                 ),
-                _YCRowDivider(),
-                const _YCRow(
-                  icon: Icons.info_outline,
-                  title: 'About YatraCanvas',
-                  subtitle: 'Thoughtful journeys, at your pace. Version 0.1.0',
-                ),
+              ),
+            ],
+            const SizedBox(height: 20),
+            Text('Travel preferences', style: YCStyle.sectionTitle),
+            const SizedBox(height: 8),
+            Text('Default pace for new trips', style: YCStyle.secondary),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final pace in ['Relaxed', 'Balanced', 'Packed'])
+                  SelectionChip(
+                    label: pace,
+                    selected: YatraSession.instance.pace == pace,
+                    onSelected: (_) async {
+                      final error = await LibraryController.instance.update({
+                        'pace': pace,
+                      });
+                      if (mounted) {
+                        setState(() {});
+                        if (error != null) _notice(error);
+                      }
+                    },
+                  ),
               ],
             ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'Preferences are kept for this session. Account sign-in and cloud sync are not available yet.',
-            style: YCStyle.secondary,
-          ),
-        ],
+            const SizedBox(height: 24),
+            Text('Default interests for new trips', style: YCStyle.cardTitle),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final interest in [
+                  'Religious / Spiritual',
+                  'Sightseeing',
+                  'Culture & Heritage',
+                  'Food Exploration',
+                  'Nature',
+                  'Relaxation',
+                  'Family Trip',
+                  'Photography',
+                  'Shopping',
+                  'Mixed Trip',
+                ])
+                  SelectionChip(
+                    label: interest,
+                    selected: YatraSession.instance.interests.contains(
+                      interest,
+                    ),
+                    onSelected: (_) async {
+                      final error = await LibraryController.instance.update(
+                        {},
+                        transform: (previous) {
+                          final values = (previous['interests'] as List)
+                              .cast<String>()
+                              .toSet();
+                          if (!values.add(interest)) values.remove(interest);
+                          return {'interests': values.toList()..sort()};
+                        },
+                      );
+                      if (mounted && error != null) _notice(error);
+                    },
+                  ),
+              ],
+            ),
+            TextButton.icon(
+              onPressed: () =>
+                  LibraryController.instance.restore(refresh: true),
+              icon: const Icon(Icons.sync),
+              label: const Text('Refresh saved preferences'),
+            ),
+            const SizedBox(height: 24),
+            _LightCard(
+              child: Column(
+                children: [
+                  _YCRow(
+                    icon: Icons.location_on_outlined,
+                    title: 'Location permissions',
+                    subtitle: 'Used only when you choose your current location',
+                    onTap: _locationSettings,
+                  ),
+                  _YCRowDivider(),
+                  const _YCRow(
+                    icon: Icons.light_mode_outlined,
+                    title: 'Appearance',
+                    subtitle: 'YatraCanvas light appearance',
+                  ),
+                  _YCRowDivider(),
+                  const _YCRow(
+                    icon: Icons.notifications_none,
+                    title: 'Notifications',
+                    subtitle: 'Trip notifications are not available yet',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+            _LightCard(
+              child: Column(
+                children: [
+                  _YCRow(
+                    icon: Icons.history,
+                    title: 'Clear recent trip list',
+                    subtitle: 'Keeps your saved trip data intact',
+                    onTap: () {
+                      YatraSession.instance.clearRecentTrips();
+                      _notice(
+                        'Recent trip list cleared. Saved trip data was not deleted.',
+                      );
+                    },
+                  ),
+                  _YCRowDivider(),
+                  const _YCRow(
+                    icon: Icons.info_outline,
+                    title: 'About YatraCanvas',
+                    subtitle:
+                        'Thoughtful journeys, at your pace. Version 0.1.0',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(YatraSession.instance.libraryStatus, style: YCStyle.secondary),
+          ],
+        ),
       ),
     ),
   );

@@ -3,9 +3,38 @@
 Last reviewed: 2026-09-27
 
 The source of truth for the current schema is `backend/app/models/entities.py` and
-`backend/app/models/admin_operations.py`. This document
+`backend/app/models/admin_operations.py` and `backend/app/models/account_library.py`. This document
 describes those SQLModel tables and the tracked SQL scripts; it does not assert what exists in
 an uninspected production database.
+
+## Account library additions, 2026-11-15
+
+`[IMPLEMENTED]` These private tables enable PostgreSQL RLS and revoke `PUBLIC`, `anon`
+and `authenticated` privileges; there are no direct client policies. This applies to
+both the forward script and fresh metadata creation. The explicitly authorized release
+applied the additive migration after a private application-schema backup and isolated
+PostgreSQL checks. Existing application row counts were preserved. See
+[release verification](RELEASE_2026-11-15.md), which supersedes the earlier unapplied notes.
+
+`[IMPLEMENTED]` `account_preferences` is keyed by registered `users.id` and contains
+JSON `favorites` (destination names), JSON `interests`, `pace` and integer `revision`.
+Native secure caches use separate keys for each account and for guests.
+
+`[IMPLEMENTED]` `account_trip_entries` has a composite `(user_id, trip_id)` primary key.
+Columns are `state` (active, archived, deleted), optional `title`, optional JSON `payload`,
+integer `revision`, optional `copied_from` and timezone aware `updated_at`. Canonical
+trip UUID strings refer to the owner's existing Trip. Prepared city snapshots use
+`offline_UUID` and require no canonical City/Place rows. Private payloads retain request,
+trip, days, saved, route, stale and pack_version. Snapshots allow 1 to 30 days, at most
+50 saved places and 2,000,000 UTF-8 JSON bytes. Trip/day references are checked before
+storage and import. Local `_library` metadata is excluded from uploaded snapshots.
+
+`[IMPLEMENTED]` Trash preserves underlying rows and IDs. Copies receive new identities,
+preserve selections/locks/preferences and clear itinerary execution. Existing guests and
+legacy nullable fields are preserved. This supersedes earlier open account lifecycle
+statements below. `[PARTIAL]` `add_account_library.sql` requires separate deployment
+review/application. Its rollback renames tables to archives; restore archived names
+before re-enabling the feature. No production SQL ran. See [evidence](ACCOUNT_LIBRARY_IMPLEMENTATION.md).
 
 ## Current relationship map
 
@@ -77,6 +106,12 @@ strategy, not a general entity-resolution system.
 must not reuse another provider's identifier namespace.
 
 ## Verification state
+
+`[IMPLEMENTED]` Account profile editing (2026-11-14) reuses `users.name` and
+`users.updated_at`. `PATCH /api/auth/me` derives the account from the verified bearer
+token and accepts only a nonblank name of at most 120 characters. Email, ID, role,
+activity and password fields are rejected. No table or migration is added. Guest
+display names and travel pace remain presentation state rather than synced profile fields.
 
 `[PARTIAL]` Import ambiguity has explicit review status in `PlaceImportReview`, but `Place` has
 no overall verification state, reviewer, review timestamp, correction history, or field-level

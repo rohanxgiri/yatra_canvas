@@ -1,4 +1,5 @@
 """Database table models."""
+from app.models.account_library import AccountPreferences, AccountTripEntry
 
 from app.models.admin_operations import AdminAuditEvent, AdminReview
 from app.models.entities import (

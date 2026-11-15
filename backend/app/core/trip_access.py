@@ -45,3 +45,7 @@ def require_trip_access(
     trip = session.get(Trip, trip_id)
     if trip is None or trip.user_id != actor.id:
         raise HTTPException(404, "Trip not found.")
+    from app.models.account_library import AccountTripEntry
+    metadata = None if actor.id == DEVELOPMENT_USER_ID else session.get(AccountTripEntry, (actor.id, str(trip_id)))
+    if metadata is not None and metadata.state == "deleted":
+        raise HTTPException(404, "Trip not found.")

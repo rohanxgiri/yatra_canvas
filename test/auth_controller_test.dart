@@ -10,6 +10,46 @@ import 'support/auth_fakes.dart';
 
 void main() {
   test(
+    'admin entry rejects traveller accounts before persisting a session',
+    () async {
+      final store = MemorySessionStore();
+      final auth = testAuth(store: store);
+      addTearDown(auth.dispose);
+      expect(await auth.loginAdmin('person@example.org', 'password'), isFalse);
+      expect(auth.signedIn, isFalse);
+      expect(store.value, isNull);
+      expect(auth.error, contains('administrator access'));
+    },
+  );
+
+  test('profile updates persist without changing identity or navigation generation', () async {
+    final store = MemorySessionStore();
+    final auth = testAuth(store: store);
+    addTearDown(auth.dispose);
+    await auth.login('person@example.org', 'password');
+    final generation = auth.generation;
+    final token = auth.session!.token;
+    await auth.updateProfile('  Asha Rao  ');
+    expect(auth.session!.user.name, 'Asha Rao');
+    expect(auth.session!.token, token);
+    expect(auth.generation, generation);
+    expect(jsonDecode(store.value!)['user']['name'], 'Asha Rao');
+  });
+
+  test('failed profile save retains the current account', () async {
+    final repository = FakeAuthRepository();
+    final auth = testAuth(repository: repository);
+    addTearDown(auth.dispose);
+    await auth.login('email', 'password');
+    repository.failure = const AuthFailure(
+      'Connection unavailable',
+      connection: true,
+    );
+    await expectLater(auth.updateProfile('Asha'), throwsA(isA<AuthFailure>()));
+    expect(auth.session!.user.name, 'Traveller');
+    expect(auth.signedIn, isTrue);
+  });
+  test(
     'AC-2 login persists token/profile and central role; logout clears both',
     () async {
       final store = MemorySessionStore(),

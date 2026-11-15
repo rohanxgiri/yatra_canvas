@@ -9,8 +9,9 @@ import 'operational_screens.dart';
 import 'people_trip_screens.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
-  const AdminDashboardScreen({required this.repository, super.key});
+  const AdminDashboardScreen({required this.repository, this.now, super.key});
   final AdminRepository repository;
+  final DateTime Function()? now;
   @override
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
 }
@@ -46,7 +47,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           if (!mounted || sequence != _sequence) return;
           setState(() {
             _data[entry.key] = result;
-            _refreshed[entry.key] = DateTime.now();
+            _refreshed[entry.key] = widget.now?.call() ?? DateTime.now();
             _pending.remove(entry.key);
           });
         } catch (error) {
@@ -60,15 +61,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  void _open(Widget screen) =>
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => screen));
+  Future<void> _open(Widget screen) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => screen));
+    if (mounted) await _reload();
+  }
+
   String _time(DateTime value) => MaterialLocalizations.of(
     context,
   ).formatTimeOfDay(TimeOfDay.fromDateTime(value), alwaysUse24HourFormat: true);
   Widget _metrics(List<Widget> cards) => LayoutBuilder(
     builder: (context, box) {
-      final minWidth = MediaQuery.textScalerOf(context).scale(180);
+      final minWidth = MediaQuery.textScalerOf(context).scale(140);
       final columns = ((box.maxWidth + 12) / (minWidth + 12)).floor().clamp(
         1,
         4,
@@ -112,7 +116,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
           children: [
             Text(
-              'Your operational overview',
+              'Your admin workspace',
               style: YCStyle.title.copyWith(
                 fontSize: 30,
                 fontWeight: FontWeight.w600,
@@ -120,7 +124,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Review urgent issues, inspect records, and prepare safer city releases.',
+              'Start with reports and issues that need a decision.',
               style: YCStyle.secondary,
             ),
             const SizedBox(height: 16),
@@ -145,116 +149,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 retry: _pending.isEmpty ? _reload : null,
               ),
             const SizedBox(height: 16),
-            if (metrics != null) ...[
-              _metrics([
-                AdminMetricCard(
-                  title: 'Registered users',
-                  value: metrics['total_users'],
-                  scope: 'Backend accounts',
-                  icon: Icons.people_outline,
-                  onTap: () =>
-                      _open(UserListScreen(repository: widget.repository)),
-                ),
-                AdminMetricCard(
-                  title: 'Recorded trips',
-                  value: metrics['total_trips'],
-                  scope: 'Backend records only',
-                  icon: Icons.route_outlined,
-                  onTap: () =>
-                      _open(TripListScreen(repository: widget.repository)),
-                ),
-                AdminMetricCard(
-                  title: 'Online catalog places',
-                  value: metrics['total_places'],
-                  scope: 'Backend place catalog',
-                  icon: Icons.place_outlined,
-                  onTap: () => _open(
-                    OnlinePlaceListScreen(repository: widget.repository),
-                  ),
-                ),
-                AdminMetricCard(
-                  title: 'Enabled destinations',
-                  value: metrics['active_destinations'],
-                  scope: 'Backend city catalog',
-                  icon: Icons.location_city_outlined,
-                ),
-                AdminMetricCard(
-                  title: 'Open reports',
-                  value: metrics['open_reports_count'],
-                  scope: 'Open or under review',
-                  icon: Icons.flag_outlined,
-                  onTap: () =>
-                      _open(ReportListScreen(repository: widget.repository)),
-                ),
-              ]),
-              const SizedBox(height: 16),
-              const AdminNotice(
-                'Local offline trips are stored on the traveler’s device. They are excluded from backend trip counts. Online catalog places and canonical release records are separate sources.',
-              ),
-            ],
-            if (canonical?['configured'] == true) ...[
-              if (canonical?['inventory_complete'] == false)
-                AdminNotice(
-                  '${(canonical?['inventory_problems'] as List? ?? []).length} source releases have unreadable or invalid metadata. Canonical counts include readable releases only; this inventory is incomplete.',
-                  error: true,
-                ),
-              Text('Connected canonical releases', style: YCStyle.cardTitle),
-              const SizedBox(height: 6),
-              Text(
-                'DataFactory records for the selected release of each connected city. These counts do not establish app pack certification.',
-                style: YCStyle.secondary,
-              ),
-              const SizedBox(height: 12),
-              _metrics([
-                AdminMetricCard(
-                  title: 'Connected cities',
-                  value: canonical!['city_count'],
-                  scope: 'Configured release root',
-                  icon: Icons.location_city_outlined,
-                  onTap: () =>
-                      _open(CityListScreen(repository: widget.repository)),
-                ),
-                AdminMetricCard(
-                  title: 'Release place records',
-                  value: canonical['published_places'],
-                  scope: 'Canonical source releases',
-                  icon: Icons.dataset_outlined,
-                ),
-                AdminMetricCard(
-                  title: 'Missing image references',
-                  value: canonical['quality']?['missing_image'],
-                  scope: 'Completeness check only',
-                  icon: Icons.image_outlined,
-                  onTap: () => _open(
-                    CityListScreen(
-                      repository: widget.repository,
-                      qualityMode: true,
-                    ),
-                  ),
-                ),
-                AdminMetricCard(
-                  title: 'Unknown hours',
-                  value: canonical['quality']?['missing_hours'],
-                  scope: 'Recorded source hours',
-                  icon: Icons.schedule_outlined,
-                  onTap: () => _open(
-                    CityListScreen(
-                      repository: widget.repository,
-                      qualityMode: true,
-                    ),
-                  ),
-                ),
-              ]),
-              if (_refreshed['canonical'] case final time?)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(
-                    'Canonical counts refreshed ${_time(time)} (local time)',
-                    style: YCStyle.caption,
-                  ),
-                ),
-            ],
-            const SizedBox(height: 20),
             Text('Requires attention', style: YCStyle.cardTitle),
             const SizedBox(height: 12),
             if ((health?['jobs']?['failed'] as num? ?? 0) > 0)
@@ -267,8 +161,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     '${health!['jobs']['failed']} recorded failed jobs',
                   ),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () =>
-                      _open(SystemHealthScreen(repository: widget.repository)),
+                  onTap: () => _open(
+                    RefreshJobListScreen(
+                      repository: widget.repository,
+                      initialState: 'failed',
+                    ),
+                  ),
                 ),
               ),
             if (metrics != null &&
@@ -283,8 +181,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     '${metrics['open_reports_count']} unresolved reports',
                   ),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () =>
-                      _open(ReportListScreen(repository: widget.repository)),
+                  onTap: () => _open(
+                    ReportListScreen(
+                      repository: widget.repository,
+                      initialStatus: 'UNRESOLVED',
+                    ),
+                  ),
                 ),
               ),
             if (_data.containsKey('cities') && cities.isEmpty)
@@ -316,6 +218,157 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     _open(CityListScreen(repository: widget.repository)),
                 child: const Text('View all connected cities'),
               ),
+            const SizedBox(height: 16),
+            Text('Review workspace', style: YCStyle.cardTitle),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => _open(
+                    ReportListScreen(
+                      repository: widget.repository,
+                      initialStatus: null,
+                    ),
+                  ),
+                  icon: const Icon(Icons.flag_outlined),
+                  label: const Text('All reports'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _open(
+                    OnlinePlaceListScreen(repository: widget.repository),
+                  ),
+                  icon: const Icon(Icons.place_outlined),
+                  label: const Text('Manage places'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            Text('Backend summary', style: YCStyle.cardTitle),
+            const SizedBox(height: 12),
+            if (metrics != null) ...[
+              _metrics([
+                AdminMetricCard(
+                  compact: true,
+                  title: 'Registered users',
+                  value: metrics['total_users'],
+                  scope: 'Backend accounts',
+                  icon: Icons.people_outline,
+                  onTap: () =>
+                      _open(UserListScreen(repository: widget.repository)),
+                ),
+                AdminMetricCard(
+                  compact: true,
+                  title: 'Recorded trips',
+                  value: metrics['total_trips'],
+                  scope: 'Backend records only',
+                  icon: Icons.route_outlined,
+                  onTap: () =>
+                      _open(TripListScreen(repository: widget.repository)),
+                ),
+                AdminMetricCard(
+                  compact: true,
+                  title: 'Online catalog places',
+                  value: metrics['total_places'],
+                  scope: 'Backend place catalog',
+                  icon: Icons.place_outlined,
+                  onTap: () => _open(
+                    OnlinePlaceListScreen(repository: widget.repository),
+                  ),
+                ),
+                AdminMetricCard(
+                  compact: true,
+                  title: 'Enabled destinations',
+                  value: metrics['active_destinations'],
+                  scope: 'Backend city catalog',
+                  icon: Icons.location_city_outlined,
+                ),
+                AdminMetricCard(
+                  compact: true,
+                  title: 'Open reports',
+                  value: metrics['open_reports_count'],
+                  scope: 'Open or under review',
+                  icon: Icons.flag_outlined,
+                  onTap: () => _open(
+                    ReportListScreen(
+                      repository: widget.repository,
+                      initialStatus: 'UNRESOLVED',
+                    ),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 16),
+              const AdminNotice(
+                'Local offline trips are stored on the traveler’s device. They are excluded from backend trip counts. Online catalog places and canonical release records are separate sources.',
+              ),
+            ],
+            if (canonical?['configured'] == true) ...[
+              if (canonical?['inventory_complete'] == false)
+                AdminNotice(
+                  '${(canonical?['inventory_problems'] as List? ?? []).length} source releases have unreadable or invalid metadata. Canonical counts include readable releases only; this inventory is incomplete.',
+                  error: true,
+                ),
+              Text('Connected canonical releases', style: YCStyle.cardTitle),
+              const SizedBox(height: 6),
+              Text(
+                'DataFactory records for the selected release of each connected city. These counts do not establish app pack certification.',
+                style: YCStyle.secondary,
+              ),
+              const SizedBox(height: 12),
+              _metrics([
+                AdminMetricCard(
+                  compact: true,
+                  title: 'Connected cities',
+                  value: canonical!['city_count'],
+                  scope: 'Configured release root',
+                  icon: Icons.location_city_outlined,
+                  onTap: () =>
+                      _open(CityListScreen(repository: widget.repository)),
+                ),
+                AdminMetricCard(
+                  compact: true,
+                  title: 'Release place records',
+                  value: canonical['published_places'],
+                  scope: 'Canonical source releases',
+                  icon: Icons.dataset_outlined,
+                ),
+                AdminMetricCard(
+                  compact: true,
+                  title: 'Missing image references',
+                  value: canonical['quality']?['missing_image'],
+                  scope: 'Completeness check only',
+                  icon: Icons.image_outlined,
+                  onTap: () => _open(
+                    CityListScreen(
+                      repository: widget.repository,
+                      qualityMode: true,
+                    ),
+                  ),
+                ),
+                AdminMetricCard(
+                  compact: true,
+                  title: 'Unknown hours',
+                  value: canonical['quality']?['missing_hours'],
+                  scope: 'Recorded source hours',
+                  icon: Icons.schedule_outlined,
+                  onTap: () => _open(
+                    CityListScreen(
+                      repository: widget.repository,
+                      qualityMode: true,
+                    ),
+                  ),
+                ),
+              ]),
+              if (_refreshed['canonical'] case final time?)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'Canonical counts refreshed ${_time(time)} (local time)',
+                    style: YCStyle.caption,
+                  ),
+                ),
+            ],
             if (metrics != null) ...[
               const SizedBox(height: 20),
               Text('Recent backend trips', style: YCStyle.cardTitle),

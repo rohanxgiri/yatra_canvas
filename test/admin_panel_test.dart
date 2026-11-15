@@ -129,7 +129,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Your operational overview'), findsOneWidget);
+      expect(find.text('Your admin workspace'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('7'),
         120,

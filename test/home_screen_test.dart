@@ -1,3 +1,7 @@
+import 'package:yatra_canvas/models/library_controller.dart';
+import 'package:yatra_canvas/models/auth_controller.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:yatra_canvas/models/yatra_session.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -37,9 +41,9 @@ Future<void> _pumpHome(
           textScaler: TextScaler.linear(textScale),
           padding: safeArea,
         ),
-        child: const RepaintBoundary(
-          key: ValueKey('home-render'),
-          child: HomeScreen(),
+        child: RepaintBoundary(
+          key: const ValueKey('home-render'),
+          child: HomeScreen(library: LibraryController(auth: AuthController.instance)),
         ),
       ),
     ),
@@ -65,6 +69,10 @@ Future<void> _pumpHome(
 }
 
 void main() {
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    YatraSession.instance.favorites.clear();
+  });
   testWidgets('approved frame proportions and rendered appearance', (
     tester,
   ) async {
@@ -239,7 +247,7 @@ void main() {
         );
         await tester.tap(jaipur);
         await tester.pumpAndSettle();
-        expect(tester.widget<YatraFavoriteButton>(jaipur).selected, isTrue);
+        expect(tester.widget<YatraFavoriteButton>(jaipur).selected, isTrue, reason: '${YatraSession.instance.libraryStatus}: ${YatraSession.instance.favorites}');
         await tester.tap(varanasi);
         await tester.pumpAndSettle();
         expect(tester.widget<YatraFavoriteButton>(varanasi).selected, isTrue);

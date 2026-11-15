@@ -41,6 +41,14 @@ void main() {
         home: ProfileScreen(favorites: favorites, onFavorite: favorites.remove),
       ),
     );
+    await tester.scrollUntilVisible(
+      find.text('Saved Destinations'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Saved Destinations'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Saved Destinations'));
     await tester.pumpAndSettle();
     await tester.tap(
@@ -50,6 +58,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 600));
     await tester.pumpAndSettle();
     expect(
       tester

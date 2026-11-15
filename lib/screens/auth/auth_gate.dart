@@ -16,6 +16,7 @@ class AuthGate extends StatefulWidget {
     this.offlineAdminBuilder,
     this.onboardingBuilder,
     this.requireAuthentication = false,
+    this.initialSignup = false,
     super.key,
   });
   final AuthController auth;
@@ -24,6 +25,7 @@ class AuthGate extends StatefulWidget {
 
   /// Only explicit account/admin entry requires a session. Travellers use Home.
   final bool requireAuthentication;
+  final bool initialSignup;
   @override
   State<AuthGate> createState() => _AuthGateState();
 }
@@ -51,7 +53,8 @@ class _AuthGateState extends State<AuthGate> {
         );
       }
       final authenticated =
-          auth.status == AuthStatus.authenticatedUser ||
+          (auth.status == AuthStatus.authenticatedUser &&
+              (!widget.requireAuthentication || !auth.guest)) ||
           auth.status == AuthStatus.authenticatedAdmin ||
           auth.isOfflineAdmin;
       // Account restoration is optional for travellers. Logout and expiry return
@@ -67,7 +70,9 @@ class _AuthGateState extends State<AuthGate> {
                     setState(() => _onboardingComplete = true);
                   })
                 : widget.requireAuthentication
-                ? SignInScreen(auth: auth)
+                ? widget.initialSignup
+                      ? SignUpScreen(auth: auth)
+                      : SignInScreen(auth: auth)
                 : (widget.userBuilder?.call(context) ?? const HomeScreen())
           : auth.isOfflineAdmin
           ? (widget.offlineAdminBuilder?.call(context) ??

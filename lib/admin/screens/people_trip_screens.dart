@@ -5,7 +5,7 @@ import '../data/admin_repository.dart';
 import '../widgets/admin_components.dart';
 import 'admin_collection_screen.dart';
 
-void openAdminPage(BuildContext context, Widget page) =>
+Future<void> openAdminPage(BuildContext context, Widget page) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
 class TripListScreen extends StatelessWidget {
@@ -16,6 +16,8 @@ class TripListScreen extends StatelessWidget {
   Widget build(BuildContext context) => AdminCollectionScreen(
     title: 'Trips',
     path: 'trips',
+    detailBuilder: (row) =>
+        TripDetailScreen(repository: repository, tripId: '${row['id']}'),
     filters: const {
       'date_state': ['UPCOMING', 'ACTIVE', 'PAST', 'UNDATED'],
     },
@@ -148,6 +150,8 @@ class UserListScreen extends StatelessWidget {
   Widget build(BuildContext context) => AdminCollectionScreen(
     title: 'Users',
     path: 'users',
+    detailBuilder: (row) =>
+        UserDetailScreen(repository: repository, userId: '${row['id']}'),
     repository: repository,
     filters: const {
       'role': ['USER', 'ADMIN'],
@@ -175,24 +179,75 @@ class UserDetailScreen extends StatefulWidget {
 
 class _UserDetailScreenState extends State<UserDetailScreen> {
   bool _busy = false;
+  final _reason = TextEditingController();
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
   Future<void> _change(
     Map<String, dynamic> changes,
     VoidCallback refresh,
     String title,
   ) async {
-    if (_busy ||
-        !await confirmAction(
-          context,
-          title,
-          'Confirm this account change. It will be recorded in audit history.',
-        )) {
-      return;
-    }
+    if (_busy) return;
+    final reason = _reason..clear();
+    final form = GlobalKey<FormState>();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(
+          child: Form(
+            key: form,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Account: ${widget.userId}'),
+                const SizedBox(height: 12),
+                const Text(
+                  'This change takes effect for the account and is recorded in audit history.',
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: reason,
+                  maxLength: 1000,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    labelText: 'Reason for this change',
+                  ),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Enter a reason.'
+                      : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (form.currentState!.validate()) Navigator.pop(context, true);
+            },
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    final explanation = reason.text.trim();
+    if (accepted != true || !mounted) return;
     setState(() => _busy = true);
     try {
       await widget.repository.mutate('users/${widget.userId}', {
         ...changes,
-        'reason': title,
+        'reason': explanation,
       }, patch: true);
       if (mounted) refresh();
     } catch (error) {
@@ -212,7 +267,45 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     builder: (context, data, refresh) => ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        RecordSection('Profile', data),
+        AdminCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const CircleAvatar(child: Icon(Icons.person_outline)),
+              const SizedBox(height: 16),
+              Text('${data['name']}', style: YCStyle.title),
+              const SizedBox(height: 8),
+              SelectableText('${data['email']}', style: YCStyle.secondary),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  StatusBadge('${data['role']}'),
+                  StatusBadge(
+                    data['is_active'] == true ? 'ACTIVE' : 'DISABLED',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                '${data['trip_count'] ?? 0} backend trips',
+                style: YCStyle.cardTitle,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Joined: ${data['created_at'] ?? 'Not recorded'}',
+                style: YCStyle.secondary,
+              ),
+            ],
+          ),
+        ),
+        ExpansionTile(
+          title: const Text('Account identifiers'),
+          children: [
+            RecordSection('Identity', {'id': data['id']}),
+          ],
+        ),
         const RecordSection('Activity availability', {
           'last_active': 'Not collected',
           'preferences': 'Available on individual trips only',
@@ -236,8 +329,8 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                     {'is_active': data['is_active'] != true},
                     refresh,
                     data['is_active'] == true
-                        ? 'Disable account'
-                        : 'Enable account',
+                        ? 'Disable account: ${data['name']}'
+                        : 'Enable account: ${data['name']}',
                   ),
             child: Text(
               data['is_active'] == true ? 'Disable account' : 'Enable account',
@@ -250,9 +343,13 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                 : () => _change(
                     {'role': data['role'] == 'ADMIN' ? 'USER' : 'ADMIN'},
                     refresh,
-                    'Change role to ${data['role'] == 'ADMIN' ? 'USER' : 'ADMIN'}',
+                    '${data['name']}: ${data['role']} to ${data['role'] == 'ADMIN' ? 'USER' : 'ADMIN'}',
                   ),
-            child: const Text('Change role'),
+            child: Text(
+              data['role'] == 'ADMIN'
+                  ? 'Remove administrator access'
+                  : 'Grant administrator access',
+            ),
           ),
         ],
         if (_busy) const Center(child: CircularProgressIndicator()),

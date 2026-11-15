@@ -7,12 +7,19 @@ import 'package:yatra_canvas/screens/home/widgets/home_style.dart';
 import 'package:yatra_canvas/screens/home/widgets/yatra_favorite_button.dart';
 import 'package:yatra_canvas/theme/app_theme.dart';
 import 'package:yatra_canvas/widgets/yatra_bottom_navigation.dart';
+import 'package:yatra_canvas/models/library_controller.dart';
+
+import 'support/auth_fakes.dart';
 
 // Cross-platform smoke test, also run explicitly with --platform chrome.
 void main() {
   testWidgets(
     'web-safe home paints, scrolls, toggles and navigates at phone widths',
     (tester) async {
+      final auth = testAuth()..enterGuest();
+      addTearDown(auth.dispose);
+      final store = MemorySessionStore();
+      final library = LibraryController(auth: auth, stores: (_) => store);
       final font = FontLoader('HomeInter')
         ..addFont(rootBundle.load('lib/assets/fonts/Inter.ttf'));
       await font.load();
@@ -24,7 +31,7 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             theme: AppTheme.light,
-            home: HomeScreen(key: ValueKey(width)),
+            home: HomeScreen(key: ValueKey(width), library: library),
           ),
         );
         await tester.pumpAndSettle();
@@ -56,9 +63,15 @@ void main() {
           (w) => w is YatraFavoriteButton && w.name == 'Varanasi',
         );
         await tester.ensureVisible(favorite);
+        final wasSelected = tester
+            .widget<YatraFavoriteButton>(favorite)
+            .selected;
         await tester.tap(favorite);
         await tester.pumpAndSettle();
-        expect(tester.widget<YatraFavoriteButton>(favorite).selected, isTrue);
+        expect(
+          tester.widget<YatraFavoriteButton>(favorite).selected,
+          !wasSelected,
+        );
         expect(tester.takeException(), isNull);
         await tester.tap(
           find.descendant(
@@ -70,10 +83,11 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Where are you going?'), findsOneWidget);
-        await tester.tap(find.byWidgetPredicate((w) => w is HomeAction && w.label == 'Back'));
+        await tester.tap(
+          find.byWidgetPredicate((w) => w is HomeAction && w.label == 'Back'),
+        );
         await tester.pumpAndSettle();
       }
     },
   );
 }
-

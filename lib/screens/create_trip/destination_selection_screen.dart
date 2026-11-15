@@ -66,7 +66,14 @@ class _DestinationSelectionScreenState
   @override
   void initState() {
     super.initState();
-    _draft = widget.draft ?? TripDraft(travelPace: YatraSession.instance.pace);
+    _draft =
+        widget.draft ??
+        TripDraft(
+          travelPace: YatraSession.instance.pace,
+          purposes: YatraSession.instance.interests.isEmpty
+              ? null
+              : {...YatraSession.instance.interests},
+        );
     _ownsCityService = widget.cityService == null;
     _cityService = widget.cityService ?? CityService();
 
@@ -537,9 +544,8 @@ class _InspirationDestination extends StatelessWidget {
                   cacheWidth: 520,
                   fit: BoxFit.cover,
                   excludeFromSemantics: true,
-                  errorBuilder: (_, _, _) => const ColoredBox(
-                    color: AppColors.tealDark,
-                  ),
+                  errorBuilder: (_, _, _) =>
+                      const ColoredBox(color: AppColors.tealDark),
                 ),
               const DecoratedBox(
                 decoration: BoxDecoration(

@@ -1,6 +1,7 @@
 """Authentication API router for credentials verification and token issuance."""
 
 import logging
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -19,6 +20,7 @@ from app.schemas.auth import (
     UserLoginRequest,
     UserRead,
     UserSignupRequest,
+    UserProfileUpdate,
 )
 
 logger = logging.getLogger(__name__)
@@ -113,6 +115,24 @@ def signup(payload: UserSignupRequest, session: SessionDependency) -> TokenRespo
         access_token=create_access_token({"sub": str(user.id)}),
         user=UserRead.model_validate(user),
     )
+
+
+@router.patch("/me", response_model=UserRead)
+def update_profile(
+    payload: UserProfileUpdate,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: SessionDependency,
+) -> UserRead:
+    """Update only the authenticated, persisted account's display name."""
+    user = session.get(User, current_user.id)
+    if user is None:
+        raise HTTPException(status_code=403, detail="This profile is read only.")
+    user.name = payload.name
+    user.updated_at = datetime.now(timezone.utc)
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return UserRead.model_validate(user)
 
 
 @router.post("/forgot-password")

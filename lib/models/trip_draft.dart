@@ -22,6 +22,7 @@ class DestinationOption {
 class TripDraft {
   TripDraft({
     this.tripId,
+    this.title,
     String? creationRequestId,
     this.destination,
     DateTime? startDate,
@@ -61,6 +62,7 @@ class TripDraft {
   }
 
   String? tripId;
+  String? title;
   final String creationRequestId;
   City? destination;
   DateTime startDate;
@@ -178,6 +180,7 @@ class TripDraft {
 
     return TripDraft(
       tripId: tripId,
+      title: json['trip_name'] as String?,
       creationRequestId: json['request_id'] as String?,
       destination: destination,
       startDate: startDate,

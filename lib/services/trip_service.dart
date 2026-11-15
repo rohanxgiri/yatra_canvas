@@ -44,8 +44,9 @@ class TripService {
             },
             body: jsonEncode({
               'request_id': draft.creationRequestId,
+              if (draft.title != null) 'trip_name': draft.title,
               'city_id': cityId,
-              'start_date': _dateValue(draft.startDate),
+      'start_date': _dateValue(draft.startDate),
               'end_date': _dateValue(draft.endDate),
               'days': draft.durationDays,
               'arrival_place': draft.arrivalPoint,

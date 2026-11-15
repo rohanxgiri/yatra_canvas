@@ -115,6 +115,16 @@ class AuthController extends ChangeNotifier {
 
   Future<bool> login(String email, String password) =>
       _authenticate(() => repository.login(email, password));
+  Future<bool> loginAdmin(String email, String password) =>
+      _authenticate(() async {
+        final value = await repository.login(email, password);
+        if (value.user.role != UserRole.admin) {
+          throw const AuthFailure(
+            'This account does not have administrator access. Use traveller sign in.',
+          );
+        }
+        return value;
+      });
   Future<bool> signup(String name, String email, String password) =>
       _authenticate(() => repository.signup(name, email, password));
 
@@ -199,6 +209,11 @@ class AuthController extends ChangeNotifier {
       );
     }
     YatraSession.instance.clearRecentTrips();
+    YatraSession.instance.applyLibrary({
+      'favorites': [],
+      'interests': [],
+      'pace': 'Balanced',
+    });
     YatraSession.instance.markSignedIn(
       email: value.user.email,
       displayName: value.user.name,
@@ -242,6 +257,35 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<String> reset(String email) => repository.reset(email);
+
+  /// Profile saves do not change identity or reset the current navigation.
+  Future<void> updateProfile(String name) async {
+    final previous = session;
+    final operation = _operation;
+    if (previous == null || previous.expired) {
+      throw const AuthFailure('Sign in to edit your profile.');
+    }
+    final user = await repository.updateProfile(previous.token, name);
+    if (operation != _operation || session != previous) return;
+    if (user.id != previous.user.id || user.role != previous.user.role) {
+      throw const AuthFailure('Your account changed. Please sign in again.');
+    }
+    final updated = AuthSession(token: previous.token, user: user);
+    await _storageAction(() async {
+      if (operation == _operation) {
+        await store.write(jsonEncode(updated.toJson()));
+      }
+    });
+    if (operation != _operation || session != previous) return;
+    session = updated;
+    offline = false;
+    YatraSession.instance.markSignedIn(
+      email: user.email,
+      displayName: user.name,
+    );
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     ++_operation;
