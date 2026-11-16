@@ -779,5 +779,7 @@ of a device copy or replacement from the account. Trash is recoverable metadata,
 physical row deletion. Copy identities are retry safe and clear route/execution state.
 Favourites retain existing destination names. Account preference writes require connection;
 native guest values persist separately. This introduces no provider or environment variable.
-`[PARTIAL]` Migration/deployment and physical multi device checks remain separate.
+`[IMPLEMENTED]` The separately authorized migration and hosted release are recorded in
+[release verification](RELEASE_2026-11-15.md).
+`[PARTIAL]` Physical multi device checks remain open.
 See [spec](specs/0003-account-library.md) and [evidence](ACCOUNT_LIBRARY_IMPLEMENTATION.md).

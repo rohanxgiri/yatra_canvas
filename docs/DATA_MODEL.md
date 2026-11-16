@@ -32,9 +32,10 @@ storage and import. Local `_library` metadata is excluded from uploaded snapshot
 `[IMPLEMENTED]` Trash preserves underlying rows and IDs. Copies receive new identities,
 preserve selections/locks/preferences and clear itinerary execution. Existing guests and
 legacy nullable fields are preserved. This supersedes earlier open account lifecycle
-statements below. `[PARTIAL]` `add_account_library.sql` requires separate deployment
-review/application. Its rollback renames tables to archives; restore archived names
-before re-enabling the feature. No production SQL ran. See [evidence](ACCOUNT_LIBRARY_IMPLEMENTATION.md).
+statements below. `[IMPLEMENTED]` The authorized release applied `add_account_library.sql`
+as recorded above. Other deployments require separate review/application. Its rollback
+renames tables to archives; restore archived names before re-enabling the feature.
+See [implementation evidence](ACCOUNT_LIBRARY_IMPLEMENTATION.md) for the preceding repository stage.
 
 ## Current relationship map
 

@@ -31,9 +31,11 @@ No backup records become canonical backend POIs. Guests are never silently uploa
 query reads owned Trip rows and offline snapshot headers without full itineraries.
 Trash changes metadata only; traveller guards hide deleted online resources until
 restored. Copies use retry UUIDs, remap day locks and clear route/execution history.
-`[PARTIAL]` Existing databases need `add_account_library.sql` before this backend version.
-Archival rollback preserves data and requires the preceding app version. Hosted and
-physical multi device acceptance remain unverified. This section supersedes historical
+`[IMPLEMENTED]` The authorized hosted release applied `add_account_library.sql` and
+passed 26 hosted checks recorded in the release verification above. Other existing
+databases need the reviewed migration before this backend version. Archival rollback
+preserves data and requires the preceding app version.
+`[PARTIAL]` Physical multi device acceptance remains open. This section supersedes historical
 claims below that server account history is unavailable. See [evidence](ACCOUNT_LIBRARY_IMPLEMENTATION.md).
 
 ## Android hosted-backend delivery, 2026-10-14
@@ -553,8 +555,9 @@ Legacy Google route client code remains but is not called by the normal Flutter 
 trip get and update paths, durable place refresh coordination, and Discover request correlation
 exist. `[IMPLEMENTED]` Flutter accounts now bind online trips to verified local JWT identities.
 `[IMPLEMENTED]` Device local trip history restores saved drafts from the current identity's SQLite
-store. `[PARTIAL]` Supabase identity, server backed traveller trip list/delete/history across
-devices, always on external job delivery, and deployment level observability remain open.
+store. `[IMPLEMENTED]` Account My Trips provides server history and recoverable Trash,
+with private prepared city backups. `[PARTIAL]` Supabase identity, physical multi device
+acceptance, always on external job delivery and deployment level observability remain open.
 
 ### Database and schema changes
 
@@ -724,7 +727,7 @@ Provider and endpoint metrics, alerting, centralized collection, sampling, and r
 | Concern | Current | Target |
 | --- | --- | --- |
 | Identity/authorization | `[IMPLEMENTED]` local JWT signup/login, Flutter role gate, native secure storage, `require_admin`, traveller ownership; `[PARTIAL]` production identity lifecycle | Supabase identity, reset delivery and session revocation infrastructure |
-| Trip lifecycle | `[IMPLEMENTED]` authenticated create/read/edit, identity separated offline persistence, and device local history restoration; `[PARTIAL]` server backed history/list/delete | complete account trip lifecycle |
+| Trip lifecycle | `[IMPLEMENTED]` authenticated create/read/edit, identity separated offline persistence, device local history, account listing/archive/Trash/copy and private backups; `[PARTIAL]` physical multi device acceptance | complete account trip lifecycle |
 | Place acquisition | `[IMPLEMENTED]` durable background Audiala/Geoapify/OSM refresh plus local FSQ importer; `[PARTIAL]` external delivery/deletion lifecycle | reviewed extract ingestion, always-on workers, and optional Wikimedia enrichment |
 | Routing | `[IMPLEMENTED]` pairwise matrix estimates, constraint-aware optimizer; real road geometry via openrouteservice/OSRM | provider-neutral openrouteservice directions/matrix and multi-day planning |
 | Map | `[IMPLEMENTED]` FlutterMap with OpenStreetMap tiles, markers, and real road-route PolylineLayer | explicit renderer/tiles decision with attribution and offline policy |

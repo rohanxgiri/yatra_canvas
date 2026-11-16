@@ -14,8 +14,10 @@ retry safe duplication and durable favourites/pace/interests are in repository. 
 prepared city backups preserve selections/day windows/routes; revision conflicts retain
 device data and offer explicit recovery. Guest data remains separate. See
 [delivery evidence](ACCOUNT_LIBRARY_IMPLEMENTATION.md).
-`[PARTIAL]` Hosted migration/backend/client deployment, PostgreSQL staging acceptance
-and physical multi device acceptance remain open. This advances the account lifecycle
+`[IMPLEMENTED]` Hosted migration, backend publication, API acceptance and a hosted Android
+release build are recorded in the release verification above. Isolated PostgreSQL tests
+covered migration permissions and concurrent copies.
+`[PARTIAL]` Physical multi device acceptance remains open. This advances the account lifecycle
 portion of Phase 2 and supersedes the older open server history/preferences notes below;
 the whole phase remains partial. `[PLANNED]` Managed identity, email reset, sharing,
 notification delivery, permanent deletion and a versioned migration runner remain separate.
@@ -99,7 +101,7 @@ and audit use backend data. Home and Explore visual files are preserved.
 
 `[PARTIAL]` City Lab certification needs a matching desktop export; image import and canonical
 application remain in their existing tooling. Remote publish, automatic merges, reset email,
-Supabase identity, session revocation, server backed account history and a migration runner
+Supabase identity, session revocation and a migration runner
 remain explicit work. Do not mark the whole phase production ready from this delivery.
 See [implementation report](AUTH_ADMIN_IMPLEMENTATION.md).
 
@@ -108,8 +110,9 @@ normal Flutter handoff into persistent saved-place list/add/update/reorder/delet
 The returned real `trip_id` is retained in memory and every saved-place mutation uses it.
 `[IMPLEMENTED]` Local JWT signup/login, secure native session restoration, traveller ownership,
 account separated offline trip persistence and device local history restoration are available.
-Supabase identity, server backed trip list/delete/history and a versioned migration runner remain
-planned.
+`[IMPLEMENTED]` The subsequent account library slice supplies server trip listing/history
+and recoverable Trash. `[PLANNED]` Supabase identity, permanent deletion and a versioned
+migration runner remain separate.
 
 `[IMPLEMENTED]` Priority correction, 2026-10-12: guest planning is the default after onboarding,
 without tokens or `ALLOW_DEV_GUEST`. Admin authorization remains separate. Current delivery
@@ -117,7 +120,8 @@ focuses on admin UI usability, preserving Home, Explore, the backend planner and
 `[IMPLEMENTED]` The 2026-11-14 user request resumes a bounded account slice: guest
 account entry repair, explicit online admin entry, persisted display name editing, and
 profile UI improvements. It reuses local JWT accounts and adds no migration or provider.
-`[PLANNED]` Broader production identity lifecycle and synced travel preferences remain open.
+`[IMPLEMENTED]` The subsequent account library slice adds synced travel preferences.
+`[PLANNED]` Broader production identity lifecycle remains open.
 
 Scope: adopt an ordered migration workflow; integrate Supabase Auth; add an application profile
 only if product needs require it; create authenticated trip create/read/update flows; persist

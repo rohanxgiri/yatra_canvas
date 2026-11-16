@@ -21,9 +21,10 @@ Native prepared city plans back up to private account snapshots and reopen on an
 device with the matching installed pack. Favourites, pace and interests persist locally
 for guests and through account preferences for travellers. Guest records are never
 silently adopted. See [delivery evidence](ACCOUNT_LIBRARY_IMPLEMENTATION.md).
-`[PARTIAL]` Hosted availability requires the additive account library migration and
-backend/client deployment. No production migration was applied. Web can manage account
-headers/preferences; prepared city restoration requires the native Android app.
+`[IMPLEMENTED]` The separately authorized release applied the additive account migration
+and verified the hosted API. Web can manage account headers/preferences; prepared city
+restoration requires the native Android app and matching installed pack.
+`[PARTIAL]` Physical multi device acceptance remains open.
 This delivery supersedes historical statements below that remote account history and
 synced preferences were unavailable. Managed identity and email reset remain open.
 
@@ -118,8 +119,8 @@ YatraCanvas is an intelligent travel-planning application designed for Indian de
   - Responsive Web Admin Dashboard served by FastAPI at `/admin` (HTML5, Vanilla CSS, reactive Vanilla JS).
 
 - **What is partial / not yet implemented:**
-  - `[IMPLEMENTED]` Flutter login/signup, central role gate, native secure sessions, and online trip ownership use local backend JWT accounts. `[PARTIAL]` Supabase identity, password reset email delivery, and server backed trip history remain open;
-  - `[IMPLEMENTED]` Native local trips use identity separated SQLite files, and the history screen restores up to 100 device records after restart. `[PARTIAL]` `YatraSession` presentation snapshots remain memory only; no traveller server trip-list endpoint or cross-device history is available;
+  - `[IMPLEMENTED]` Flutter login/signup, central role gate, native secure sessions, online trip ownership and account My Trips use local backend JWT accounts. `[PARTIAL]` Supabase identity and password reset email delivery remain open;
+  - `[IMPLEMENTED]` Native local trips use identity separated SQLite files, and the history screen restores up to 100 device records after restart. Account My Trips lists owned online trips and private prepared city backups. `[PARTIAL]` `YatraSession` presentation snapshots remain memory only; physical multi device acceptance remains open;
   - Versioned migration runner: Database uses `SQLModel.metadata.create_all` plus manual `.sql` scripts; no Alembic runner is configured.
 
 ---
@@ -320,8 +321,9 @@ traveller logout returns to guest Home. The dedicated admin entry still requires
 searchable places and bundled photos. It makes no authentication request, stores no password or
 JWT, and cannot use server admin operations. The local session restore was checked on a Galaxy S23.
 `[PARTIAL]` `YatraSession` presentation snapshots remain session-only. Device local trip records
-appear in Trip history and can be restored after restart; remote server history and cross-device
-guest/account history remain unavailable.
+appear in Trip history and can be restored after restart. `[IMPLEMENTED]` Account My Trips
+provides remote online history and private prepared city backups. `[PARTIAL]` Guest history
+remains outside account sync; physical multi device acceptance remains open.
 
 `[IMPLEMENTED]` Admin has responsive Overview, City Quality, Trips, Users and Operations navigation,
 backend review overlays, audited SQL mutations and read only operational inspection.

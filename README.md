@@ -15,7 +15,11 @@ prepared offline city packs require no account or token. Admin operations remain
 `[PARTIAL]` Guest history presentation is session-only; native offline records persist on the
 device, and online guest records share the legacy guest namespace without cross-device history UI.
 `[IMPLEMENTED]` Native trip history restores device-local drafts after restart.
-`[PARTIAL]` Server-backed traveller history, Supabase Auth, password reset delivery, an ordered
+`[IMPLEMENTED]` Account My Trips supports online history, archive, recoverable Trash, copying,
+and private prepared city backups. Favourites, pace and interests persist through the account.
+Hosted verification is recorded in [the account release](docs/RELEASE_2026-11-15.md);
+`[PARTIAL]` physical multi device acceptance remains open.
+`[PARTIAL]` Supabase Auth, password reset delivery, an ordered
 migration runner, and always on background job delivery remain incomplete.
 
 For the evidence backed project state, start with [Project context](docs/PROJECT_CONTEXT.md).

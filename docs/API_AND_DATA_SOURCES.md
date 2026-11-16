@@ -45,8 +45,9 @@ fields and invalid inputs return 422. Online Trash resources are hidden through 
 traveller detail/day/selection/itinerary/route APIs; admin inspection stays read only.
 Favourites use existing destination names. Account preference writes require connection;
 guest native preferences and dirty prepared city records remain durable locally.
-`[PARTIAL]` Deployment requires the new account tables. Hosted parity is unverified.
-Sharing, permanent deletion, guest adoption and managed identity are separate work.
+`[IMPLEMENTED]` The authorized release applied the account tables and passed hosted
+account API checks on 2026-11-15. See [release verification](RELEASE_2026-11-15.md).
+`[PLANNED]` Sharing, permanent deletion, guest adoption and managed identity are separate work.
 
 ### Hosted Android API verification, 2026-10-14
 
@@ -185,7 +186,8 @@ trims the name, rejects blank or over 120 character values, and rejects extra fi
 The caller cannot select another account or change its role/email. The ephemeral
 showcase principal is read only. `GET /api/auth/me` returns the saved name after login.
 This extends the existing local JWT account API without adding a provider or setting.
-`[UNKNOWN]` Hosted deployment parity for this new endpoint has not been verified.
+`[IMPLEMENTED]` Hosted profile editing passed the checks recorded in
+[release verification](RELEASE_2026-11-15.md) on 2026-11-15.
 
 ## Progressive prefetch contract
 
