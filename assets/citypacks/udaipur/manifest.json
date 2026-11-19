@@ -1,0 +1,40 @@
+{
+  "city_id": "udaipur",
+  "source_release": "v3-discover-20261118",
+  "source_snapshot": {
+    "places.json": "fce100c001ceb344b1e2db6aa7a3ed8dbdf013e602f97e870a863d9a0008cf2e",
+    "city.json": "4a48efbd65ee52c17e863e72b317f2ec2caee10e8d0f21c694741c5dda85141d",
+    "media_assurance.json": "859b41480f44bed5f47cb675735e591b91bc34f93f1e1e492bd019c15a97adf9",
+    "field_provenance.json": "00cf2377fd6fa706eee35cd4579a44a1de44d362dc1cdf75fbb7f2c65bc0a12b",
+    "checksums.json": "95549e1e26d5a35d62dc81b6b2754ee8d82877bcd6535b49a16186798fd2e2ca"
+  },
+  "place_count": 287,
+  "pack_version": "v3-discover-20261118",
+  "schema_version": 1,
+  "name": "Udaipur",
+  "state": "Rajasthan",
+  "country": "India",
+  "latitude": 24.578721,
+  "longitude": 73.686257,
+  "timezone": "Asia/Kolkata",
+  "generated_at": "2026-11-18T17:13:36.904641+00:00",
+  "validated": true,
+  "allow_test_media": false,
+  "production_release": false,
+  "strict_source_ready": false,
+  "database_sha256": "57151d57872c743f3d759d28ba057239000a26077ef33fa17f7f06a9c3029a02",
+  "checksums": {
+    "city_pack.sqlite": "57151d57872c743f3d759d28ba057239000a26077ef33fa17f7f06a9c3029a02",
+    "media/yc_in_rj_udaipur_city_palace_udaipur/primary.webp": "4fa94f06b3accc35a548c08e08b94c8db850644ab82c7982bd87dcd7f04edd40",
+    "media/yc_in_rj_udaipur_city_palace_udaipur/thumbnail.webp": "4f15fcad51ab128413c03f56a0dae3b596d49f9aee003db3f43c003c38effc2a",
+    "media/yc_in_rj_udaipur_monsoon_palace/primary.webp": "55802865ccba2413707fcdb7ea112103ff7c01d70be1c2234089363483b852cf",
+    "media/yc_in_rj_udaipur_monsoon_palace/thumbnail.webp": "03fffbccf0dadf3b8ae7ccefd50f158cdeee037ac8c8da323d8fc62dd8eb7170",
+    "media/yc_in_rj_udaipur_saheliyon_ki_bari/primary.webp": "b1d3bc95cf220eabe70f393a98f7b2c61a358eda56d185af2d93a6ffb70a28e7",
+    "media/yc_in_rj_udaipur_saheliyon_ki_bari/thumbnail.webp": "7fc5e3b26164a13ce43d0f7155c240b6df63fb9ad7a2210d96bda9f8581ef6be"
+  },
+  "media_count": 3,
+  "opening_hours_count": 29,
+  "verified_hours_count": 1,
+  "database_bytes": 671744,
+  "media_bytes": 694508
+}

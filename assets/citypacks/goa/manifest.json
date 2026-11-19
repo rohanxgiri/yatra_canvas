@@ -1,0 +1,40 @@
+{
+  "city_id": "goa",
+  "source_release": "v3-discover-20261118",
+  "source_snapshot": {
+    "places.json": "a472b6479808f88fbabaad88c80cc5e9e2c7a2ce1f73724fa1c41d3cd906bdee",
+    "city.json": "eec8225384a3cc4e06879d7658f9e5dc2a715df2be99d08670275edd40a28bfe",
+    "media_assurance.json": "c648dce9da78953a846da5a1dbd7b3fc7c4e9661e2676efd3b20d593968279bd",
+    "field_provenance.json": "b093b22a175ff3bbea9f58a81ee0232cc24fa13cac6a942d9520c08d807a00d9",
+    "checksums.json": "123c831810c7b1ae275796e5b0ab2707ae55dd8ff0d7f8e050213600fc7778d3"
+  },
+  "place_count": 910,
+  "pack_version": "v3-discover-20261118",
+  "schema_version": 1,
+  "name": "Goa",
+  "state": "Goa",
+  "country": "India",
+  "latitude": 15.49574,
+  "longitude": 73.82624,
+  "timezone": "Asia/Kolkata",
+  "generated_at": "2026-11-18T17:13:52.339068+00:00",
+  "validated": true,
+  "allow_test_media": false,
+  "production_release": false,
+  "strict_source_ready": false,
+  "database_sha256": "ecc8cb360f425a242174bb70f7bf5d74113dbe7ddf5b7ec1c59834ee1a53bbd5",
+  "checksums": {
+    "city_pack.sqlite": "ecc8cb360f425a242174bb70f7bf5d74113dbe7ddf5b7ec1c59834ee1a53bbd5",
+    "media/yc_in_ga_panjim_fontainhas/primary.webp": "2032d5f062293ac2675da81992bca38df7c4476f71b4b20c1959e8d365ed59cf",
+    "media/yc_in_ga_panjim_fontainhas/thumbnail.webp": "98db29a8c1bc16bbac40d33ac7183309a3bd403fbabfe1cc851561e7c751958e",
+    "media/yc_in_ga_panjim_fort_aguada/primary.webp": "b5d25c25fd0c3e138320b654f936396172fe694763a1cec66a042a3fd3729175",
+    "media/yc_in_ga_panjim_fort_aguada/thumbnail.webp": "5aa8725af62dfb6043587a5ded889617db3d2a8beb68ac7cda0b1c0e1877f321",
+    "media/yc_in_ga_panjim_fort_reis_magos/primary.webp": "cc45989ed7e3834799f21d943be9bb450f92c80af1ebfe4065576047d637df1a",
+    "media/yc_in_ga_panjim_fort_reis_magos/thumbnail.webp": "b4f90ab89151d58a4659f4f0c3d080bf882cecd4c00d121d5dd7ec2f2c41e77b"
+  },
+  "media_count": 3,
+  "opening_hours_count": 97,
+  "verified_hours_count": 4,
+  "database_bytes": 1757184,
+  "media_bytes": 496736
+}

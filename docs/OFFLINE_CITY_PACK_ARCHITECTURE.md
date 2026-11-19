@@ -39,6 +39,32 @@ The manifest records schema/version, canonical source release and fingerprint, c
 place/media counts, file checksums, bytes, and explicit test-media policy. Flutter asset declarations
 include each directory because asset directory declarations are not recursive.
 
+### Discover coverage, 2026-11-18
+
+`[IMPLEMENTED]` All six Discover destinations have bundled runtime packs. Five new packs use
+reviewed projections of DataFactory snapshots. Goa covers selected places in North and South Goa
+with Panaji as the planning centre.
+
+| Destination | Places | Places with bundled photos |
+| --- | ---: | ---: |
+| Jaipur | 685 | 18 |
+| Varanasi | 319 | 4 |
+| Udaipur | 287 | 3 |
+| Manali | 181 | 2 |
+| Goa | 910 | 3 |
+| Rishikesh | 65 | 5 |
+
+The [review input](../tools/discover_city_pack_review.json) records the upstream snapshot hashes,
+per-place sources and reviewed photo fingerprints. Reused OpenStreetMap data is attributed to
+[OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Goa's bounding box follows
+the [Goa State Profile](https://ceogoa.nic.in/appln/UIL/StateProfile.aspx), checked 2026-11-18.
+The five new packs use licensed photos with creator, source and license information.
+
+`[PARTIAL]` These are curated planning datasets. Hours or photos without sufficient evidence remain
+unknown or use the app's existing fallback. For example, Sarnath Museum's Friday closure is
+published by both the museum and the tourism ministry, while the sources report different opening
+times. Physical Android acceptance for the five added packs remains open.
+
 `[IMPLEMENTED]` DataFactory reuses its canonical SQLite exporter and adds a small indexed runtime
 projection: English name, aliases, normalized name, normalized schedule, hours state, image metadata,
 media class, and runtime category. `place_search` uses FTS5 Unicode tokenization for names, English

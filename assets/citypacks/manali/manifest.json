@@ -1,0 +1,38 @@
+{
+  "city_id": "manali",
+  "source_release": "v3-discover-20261118",
+  "source_snapshot": {
+    "places.json": "45a2c615c38b8ada240f6a9f777904c2379eeb5720bc657a3575178bc92fac80",
+    "city.json": "e28aa5e44e7070e521be8f43a0c780fb5fcf4f19b9be26eff36507be056736c6",
+    "media_assurance.json": "79d3eb70a31b369ffa4c004fc2d941e26d430b60892fa6926c0e83ae9793aa5d",
+    "field_provenance.json": "85f12636c0399d7184a2370cc67f2dfbb03e30bb3e3a61175372294931a7a760",
+    "checksums.json": "9aa9b877d370d0422130c68196adb6363f99a0a2a187a54f98f02a796ff26ea0"
+  },
+  "place_count": 181,
+  "pack_version": "v3-discover-20261118",
+  "schema_version": 1,
+  "name": "Manali",
+  "state": "Himachal Pradesh",
+  "country": "India",
+  "latitude": 32.245461,
+  "longitude": 77.187293,
+  "timezone": "Asia/Kolkata",
+  "generated_at": "2026-11-18T17:13:45.733693+00:00",
+  "validated": true,
+  "allow_test_media": false,
+  "production_release": false,
+  "strict_source_ready": false,
+  "database_sha256": "d79dc56326f7d8adb5316fa38227055820562050b535ed63fb89b6ba84967190",
+  "checksums": {
+    "city_pack.sqlite": "d79dc56326f7d8adb5316fa38227055820562050b535ed63fb89b6ba84967190",
+    "media/yc_in_hp_manali_hidimba_devi_temple_dhungri_manali/primary.webp": "82fde4e1aeddf05db5c45facdb4001f4d4961feaf31002f8addc7a91d3b638a3",
+    "media/yc_in_hp_manali_hidimba_devi_temple_dhungri_manali/thumbnail.webp": "63bb3a8666c6384e7d24e729098b63cf2ce1f35e775e72a8b030fcedd4ee7e06",
+    "media/yc_in_hp_manali_solang_valley/primary.webp": "b4487769c2126050aeefc9568967bad4abf4dbc2d24f0c10bc32023202521087",
+    "media/yc_in_hp_manali_solang_valley/thumbnail.webp": "5013d46d2bc07739c1b4dbb43b8651c23b944bd5984a681b7935f9510e4f7f60"
+  },
+  "media_count": 2,
+  "opening_hours_count": 14,
+  "verified_hours_count": 2,
+  "database_bytes": 417792,
+  "media_bytes": 718772
+}

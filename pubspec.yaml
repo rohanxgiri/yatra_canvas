@@ -34,6 +34,10 @@ flutter:
   assets:
     # CITYPACK ASSETS BEGIN
     - assets/citypacks/
+    - assets/citypacks/goa/
+    - assets/citypacks/goa/media/yc_in_ga_panjim_fontainhas/
+    - assets/citypacks/goa/media/yc_in_ga_panjim_fort_aguada/
+    - assets/citypacks/goa/media/yc_in_ga_panjim_fort_reis_magos/
     - assets/citypacks/jaipur/
     - assets/citypacks/jaipur/media/yc_in_rj_jaipur_akabar_ke_kos_chinha/
     - assets/citypacks/jaipur/media/yc_in_rj_jaipur_akshardham_temple/
@@ -53,6 +57,24 @@ flutter:
     - assets/citypacks/jaipur/media/yc_in_rj_jaipur_sisodia_rani_palace_and_garden/
     - assets/citypacks/jaipur/media/yc_in_rj_jaipur_stepwell_panna_meena/
     - assets/citypacks/jaipur/media/yc_in_rj_jaipur_suraj_pol_gate/
+    - assets/citypacks/manali/
+    - assets/citypacks/manali/media/yc_in_hp_manali_hidimba_devi_temple_dhungri_manali/
+    - assets/citypacks/manali/media/yc_in_hp_manali_solang_valley/
+    - assets/citypacks/rishikesh/
+    - assets/citypacks/rishikesh/media/yc_in_uk_rishikesh_beatles_ashram/
+    - assets/citypacks/rishikesh/media/yc_in_uk_rishikesh_bharat_mandir/
+    - assets/citypacks/rishikesh/media/yc_in_uk_rishikesh_lakshman_jhula/
+    - assets/citypacks/rishikesh/media/yc_in_uk_rishikesh_ram_jhula_bridge/
+    - assets/citypacks/rishikesh/media/yc_in_uk_rishikesh_triveni_ghat/
+    - assets/citypacks/udaipur/
+    - assets/citypacks/udaipur/media/yc_in_rj_udaipur_city_palace_udaipur/
+    - assets/citypacks/udaipur/media/yc_in_rj_udaipur_monsoon_palace/
+    - assets/citypacks/udaipur/media/yc_in_rj_udaipur_saheliyon_ki_bari/
+    - assets/citypacks/varanasi/
+    - assets/citypacks/varanasi/media/yc_in_up_varanasi_chaukhandi_stupa/
+    - assets/citypacks/varanasi/media/yc_in_up_varanasi_nepali_mandir/
+    - assets/citypacks/varanasi/media/yc_in_up_varanasi_scindia_ghat/
+    - assets/citypacks/varanasi/media/yc_in_up_varanasi_vishalakshi_temple/
     # CITYPACK ASSETS END
     - lib/Logo/logo.svg
     - lib/assets/home/

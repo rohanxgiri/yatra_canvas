@@ -10,6 +10,19 @@ releases, CityPack Lab stores human review and exports base-bound repair patches
 consumes the validated app projection. Inspect the working tree in every checkout before a sync
 or publication step. Never apply a production database migration as part of this loop.
 
+## Rebuild the Discover additions
+
+`[IMPLEMENTED]` From YatraCanvas, use the DataFactory environment to rebuild the five reviewed
+projections. The builder reads fingerprinted upstream releases and applies the linked field
+reviews in workspace staging. It validates all five packs before syncing them with `--apply`.
+Canonical releases are managed in DataFactory. The [coverage table](OFFLINE_CITY_PACK_ARCHITECTURE.md#discover-coverage-2026-11-18)
+lists the resulting assets.
+
+```powershell
+..\YatraCanvas-DataFactory\.venv\Scripts\python.exe tools\build_discover_city_packs.py
+..\YatraCanvas-DataFactory\.venv\Scripts\python.exe tools\build_discover_city_packs.py --apply
+```
+
 ## Export and sync
 
 From `YatraCanvas-DataFactory`:

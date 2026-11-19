@@ -7,5 +7,50 @@
     "latitude": 26.915458,
     "longitude": 75.818982,
     "pack_version": "v5-offline-startpoints-01"
+  },
+  "varanasi": {
+    "city_id": "varanasi",
+    "name": "Varanasi",
+    "state": "Uttar Pradesh",
+    "country": "India",
+    "latitude": 25.335649,
+    "longitude": 83.007629,
+    "pack_version": "v3-discover-20261118"
+  },
+  "udaipur": {
+    "city_id": "udaipur",
+    "name": "Udaipur",
+    "state": "Rajasthan",
+    "country": "India",
+    "latitude": 24.578721,
+    "longitude": 73.686257,
+    "pack_version": "v3-discover-20261118"
+  },
+  "manali": {
+    "city_id": "manali",
+    "name": "Manali",
+    "state": "Himachal Pradesh",
+    "country": "India",
+    "latitude": 32.245461,
+    "longitude": 77.187293,
+    "pack_version": "v3-discover-20261118"
+  },
+  "rishikesh": {
+    "city_id": "rishikesh",
+    "name": "Rishikesh",
+    "state": "Uttarakhand",
+    "country": "India",
+    "latitude": 30.10778,
+    "longitude": 78.29255,
+    "pack_version": "v3-discover-20261118"
+  },
+  "goa": {
+    "city_id": "goa",
+    "name": "Goa",
+    "state": "Goa",
+    "country": "India",
+    "latitude": 15.49574,
+    "longitude": 73.82624,
+    "pack_version": "v3-discover-20261118"
   }
 }

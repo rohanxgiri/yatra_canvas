@@ -315,6 +315,12 @@ quota or external capability was added. Existing unsupported-city routes retain 
 `[IMPLEMENTED]` Test-only local media requires explicit opt-in, remains outside strict licensed-source
 readiness and carries provenance. See [offline architecture](OFFLINE_CITY_PACK_ARCHITECTURE.md).
 
+`[IMPLEMENTED]` The 2026-11-18 Discover packs reuse DataFactory's OpenStreetMap, Overture and
+Wikidata backed snapshots. Government tourism, venue operators and transport authorities
+supplied reviewed field updates, and Wikimedia Commons supplied item-level photo licenses.
+The [field review](../tools/discover_city_pack_review.json) records the source links and review date.
+These sources are used at build time through the existing app pack exporter.
+
 ### Starting location lookup correction (2026-10-04)
 
 `[IMPLEMENTED]` The local `/locations/autocomplete` adapter includes `country_code`,

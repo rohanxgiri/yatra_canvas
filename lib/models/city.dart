@@ -27,7 +27,10 @@ class City {
     return parts.join(', ');
   }
 
-  String get displayName => '$name, $locationLabel';
+  String get displayName =>
+      state?.trim().toLowerCase() == name.trim().toLowerCase()
+      ? '$name, $country'
+      : '$name, $locationLabel';
 
   factory City.fromJson(Map<String, dynamic> json) {
     return City(

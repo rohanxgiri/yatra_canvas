@@ -1,0 +1,42 @@
+{
+  "city_id": "varanasi",
+  "source_release": "v3-discover-20261118",
+  "source_snapshot": {
+    "places.json": "5140c81aa305c0e84647c84695f7a8ce9518e09b21a4c0de1c2e2cdcdeebf753",
+    "city.json": "cc20e41abfe267f68275c777febdb23b905264c4bd7d897281d39f9e56b41d0d",
+    "media_assurance.json": "5b6486f5f04a986b4852b9eaf7c23b67943654d7343386ad65d744f5ecca8b67",
+    "field_provenance.json": "eff51b0843f1eb84e36ca26178cb27d11ee5b12a3795666ee3643d2e2b8f3d63",
+    "checksums.json": "4c27c511d367c96b001d2d509f4eb859467ae99cf1c5bdb04a2647d2ae024083"
+  },
+  "place_count": 319,
+  "pack_version": "v3-discover-20261118",
+  "schema_version": 1,
+  "name": "Varanasi",
+  "state": "Uttar Pradesh",
+  "country": "India",
+  "latitude": 25.335649,
+  "longitude": 83.007629,
+  "timezone": "Asia/Kolkata",
+  "generated_at": "2026-11-18T17:13:32.926599+00:00",
+  "validated": true,
+  "allow_test_media": false,
+  "production_release": false,
+  "strict_source_ready": false,
+  "database_sha256": "f3e5b132ef40a0904cd2b1f257c9678cd02fd538a56ebbf683c7b34a3a41a22e",
+  "checksums": {
+    "city_pack.sqlite": "f3e5b132ef40a0904cd2b1f257c9678cd02fd538a56ebbf683c7b34a3a41a22e",
+    "media/yc_in_up_varanasi_chaukhandi_stupa/primary.webp": "3d705febafeb7ff1c367debfea3dd6840359f038486c82cfe627e192e3fbfb70",
+    "media/yc_in_up_varanasi_chaukhandi_stupa/thumbnail.webp": "ea6d590c018db297a6620be45686c4cf8ee55be14937d46c8d9492e2a1ac1c4c",
+    "media/yc_in_up_varanasi_nepali_mandir/primary.webp": "1cd5be8b019e457d96cea4e2ad77bf12085e637eb2b28383be467056ad22582a",
+    "media/yc_in_up_varanasi_nepali_mandir/thumbnail.webp": "93b71864b9178d9e9774cdea6853103f534ced42a0a9d7f564cd6a4e07753e10",
+    "media/yc_in_up_varanasi_scindia_ghat/primary.webp": "83e2aa19d177f0ce2614549dbf9e6097b17f26dbe55e8f67f79dd5297f002d1b",
+    "media/yc_in_up_varanasi_scindia_ghat/thumbnail.webp": "37f4cdf50f8c2d2d879457094ec827c48d683ca1577d73a96766c094c00c6e5e",
+    "media/yc_in_up_varanasi_vishalakshi_temple/primary.webp": "655a0ce1f869413784b0cb2bd126c43b84402b0774c9315e7ab88fc047875625",
+    "media/yc_in_up_varanasi_vishalakshi_temple/thumbnail.webp": "40d39aeb983f1b9fac39bc9c3eb076bfba6a53f3e56b4d944b235f0efb9903a7"
+  },
+  "media_count": 4,
+  "opening_hours_count": 25,
+  "verified_hours_count": 2,
+  "database_bytes": 798720,
+  "media_bytes": 729090
+}

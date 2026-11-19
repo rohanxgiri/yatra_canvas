@@ -12,6 +12,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:crypto/crypto.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:yatra_canvas/data/popular_destinations.dart';
 import 'package:yatra_canvas/services/city_pack_repository.dart';
 import 'package:yatra_canvas/services/local_first_client.dart';
 import 'package:yatra_canvas/services/location_service.dart';
@@ -108,6 +109,136 @@ void main() {
     await packs.close();
     await directory.delete(recursive: true);
   });
+
+  const landmarks = {
+    'Jaipur': ('Hawa Mahal', 'heritage'),
+    'Varanasi': ('Dashashwamedh Ghat', 'heritage'),
+    'Udaipur': ('Bansi Ghat', 'nature'),
+    'Manali': ('Hidimba Devi Temple', 'religious'),
+    'Goa': ('Basilica of Bom Jesus', 'religious'),
+    'Rishikesh': ('Neer Garh Waterfall', 'nature'),
+  };
+
+  for (final destination in popularDestinations) {
+    test(
+      '${destination.name} can be planned from bundled assets offline',
+      () async {
+        final (landmark, category) = landmarks[destination.name]!;
+        final bundledPacks = CityPackRepository(
+          factory: databaseFactoryFfi,
+          directory: directory.path,
+        );
+        addTearDown(bundledPacks.close);
+        final client = LocalFirstClient(
+          packs: bundledPacks,
+          trips: trips,
+          allowEnrichment: false,
+          network: MockClient((request) async {
+            fail('Unexpected network request: ${request.url}');
+          }),
+        );
+        addTearDown(client.close);
+        final cityResponse = await client.get(
+          Uri.http('offline.test', '/cities/search', {
+            'query': destination.name,
+          }),
+        );
+        expect(cityResponse.statusCode, 200);
+        final city = (jsonDecode(cityResponse.body) as List)
+            .cast<Map>()
+            .singleWhere((row) => row['name'] == destination.name);
+        expect(city['provider_name'], 'city_pack');
+        if (destination.name == 'Goa') {
+          expect(
+            City.fromJson(Map<String, dynamic>.from(city)).displayName,
+            'Goa, India',
+          );
+        }
+        final cityId = city['id'] as String;
+
+        final placesResponse = await client.get(
+          Uri.http('offline.test', '/cities/$cityId/places/search', {
+            'query': landmark,
+          }),
+        );
+        expect(placesResponse.statusCode, 200);
+        final place = (jsonDecode(placesResponse.body) as List)
+            .cast<Map>()
+            .firstWhere((row) => row['name'].toString().contains(landmark));
+        expect(place['category'], category);
+        expect(place['city_id'], cityId);
+        final recommendations = await client.post(
+          Uri.http('offline.test', '/cities/$cityId/recommendations'),
+          body: jsonEncode({'category_filter': category, 'limit': 5}),
+        );
+        expect(recommendations.statusCode, 200);
+        expect(jsonDecode(recommendations.body), isNotEmpty);
+
+        final airports = await bundledPacks.getCityPlaces(
+          cityId,
+          locationKind: 'airport',
+        );
+        expect(airports, isNotEmpty);
+        final stations = await bundledPacks.getCityPlaces(
+          cityId,
+          locationKind: 'station',
+        );
+        expect(
+          stations.map((station) => station['id']),
+          isNot(contains(airports.first['id'])),
+        );
+        if (cityId != 'manali') expect(stations, isNotEmpty);
+
+        final create = await client.post(
+          Uri.http('offline.test', '/trips'),
+          body: jsonEncode({
+            'request_id': 'discover-$cityId',
+            'city_id': cityId,
+            'start_latitude': city['latitude'],
+            'start_longitude': city['longitude'],
+            'start_date': '2026-12-01',
+            'days': 1,
+          }),
+        );
+        expect(create.statusCode, 201, reason: create.body);
+        final tripId = (jsonDecode(create.body) as Map)['trip_id'];
+        final saved = await client.post(
+          Uri.http('offline.test', '/trips/$tripId/saved-places'),
+          body: jsonEncode({'place_id': place['id']}),
+        );
+        expect(saved.statusCode, 201, reason: saved.body);
+        final itinerary = await client.post(
+          Uri.http('offline.test', '/trips/$tripId/optimize-route'),
+        );
+        expect(itinerary.statusCode, 200, reason: itinerary.body);
+        final route = OptimizedRoute.fromJson(
+          jsonDecode(itinerary.body) as Map<String, dynamic>,
+        );
+        expect(route.places.single.placeId, place['id']);
+        expect(route.routeGeometry?.isOfflineOverview, isTrue);
+      },
+    );
+  }
+
+  test(
+    'reviewed museum hours distinguish closed days from unknown hours',
+    () async {
+      final museum = await packs.getPlace(
+        'varanasi',
+        'yc_in_up_varanasi_sarnath_museum',
+      );
+      expect(museum?['hours_verification'], 'VERIFIED');
+      final museumHours = museum?['opening_hours'] as Map;
+      expect(museumHours['friday'], isEmpty);
+      expect(museumHours.containsKey('saturday'), isFalse);
+      final palace = await packs.getPlace(
+        'udaipur',
+        'yc_in_rj_udaipur_city_palace_udaipur',
+      );
+      expect(palace?['hours_verification'], 'UNKNOWN');
+      expect(palace?['opening_hours'], isEmpty);
+    },
+  );
 
   test(
     'offline trips stay private across guest, accounts and restart',

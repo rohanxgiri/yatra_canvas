@@ -1,0 +1,1053 @@
+{
+  "reviewed_at": "2026-11-18",
+  "destinations": {
+    "varanasi": {
+      "source": "uttar_pradesh/varanasi/v3-app-fallbacks",
+      "checks": {
+        "places.json": "cfe74f9fe812dbf9ad2a72113543cbecf3a5e934771f3386c408e71de4707510",
+        "city.json": "cc20e41abfe267f68275c777febdb23b905264c4bd7d897281d39f9e56b41d0d"
+      },
+      "exclude": [
+        "yc_in_up_varanasi_jantar_mantar",
+        "yc_in_up_varanasi_ganga_aarti",
+        "yc_in_up_varanasi_india_sarnath",
+        "yc_in_up_varanasi_sarnath_the_historical_place",
+        "yc_in_up_varanasi_archaeological_museum_sarnath_archaeological_survey_of_india",
+        "yc_in_up_varanasi_hindu_temples_in_varanasi",
+        "yc_in_up_varanasi_benares_state",
+        "yc_in_up_varanasi_rajghat",
+        "yc_in_up_varanasi_annapurna_devi_mandir",
+        "yc_in_up_varanasi_gauri_matha_temple",
+        "yc_in_up_varanasi_kaal_bhairav_mandir_varanasi",
+        "yc_in_up_varanasi_mrityunjay_mahadev_mandir"
+      ],
+      "exclude_note": "Several distinct shrines shared the same upstream coordinates near Varanasi Junction. Hold these pins until each identity has an independently verified location.",
+      "update": {
+        "yc_in_up_varanasi_dashashwamedh_ghat": {
+          "description": "A major riverside ghat near Kashi Vishwanath Temple where the evening Ganga Aarti takes place.",
+          "sources": [
+            "https://kashi.gov.in/listing-details/dashashwamedh-ghat",
+            "https://mapcarta.com/N11690112169"
+          ],
+          "highlight": true,
+          "coordinates": [
+            25.30693,
+            83.01065
+          ],
+          "address": "Dashashwamedh Ghat, Varanasi",
+          "aliases": [
+            "Dashaswamedh Ghat",
+            "Dashashvamedh Ghat",
+            "Dasaswamedh Ghat",
+            "Ganga Aarti"
+          ],
+          "osm_id": "node/11690112169",
+          "website": "https://kashi.gov.in/listing-details/dashashwamedh-ghat"
+        },
+        "yc_in_up_varanasi_ramnagar_fort": {
+          "description": "A fort on the east bank of the Ganga with a museum of the former royal household of Banaras.",
+          "sources": [
+            "https://www.incredibleindia.gov.in/en/uttar-pradesh/varanasi/ramnagar-fort",
+            "https://mapcarta.com/W27139078"
+          ],
+          "highlight": true,
+          "coordinates": [
+            25.26971,
+            83.02455
+          ],
+          "address": "Ramnagar, Varanasi",
+          "category": "heritage",
+          "subcategory": "fort",
+          "osm_id": "way/27139078",
+          "website": "https://www.incredibleindia.gov.in/en/uttar-pradesh/varanasi/ramnagar-fort"
+        },
+        "yc_in_up_varanasi_sarnath_museum": {
+          "description": "The archaeological site museum at Sarnath houses the Lion Capital of Ashoka and sculptures excavated nearby.",
+          "sources": [
+            "https://www.sarnathmuseumasi.org/planning-a-visit.html-1",
+            "https://www.incredibleindia.gov.in/en/uttar-pradesh/varanasi/sarnath-museum"
+          ],
+          "highlight": true,
+          "aliases": [
+            "Archaeological Museum Sarnath"
+          ],
+          "website": "https://www.sarnathmuseumasi.org/planning-a-visit.html-1",
+          "hours": "Fr off"
+        },
+        "yc_in_up_varanasi_kashi_vishwanath_temple": {
+          "description": "A major Shiva temple in Varanasi's old city, near the Ganga riverfront. The temple trust publishes darshan and aarti information.",
+          "sources": [
+            "https://varanasi.nic.in/tourist-places/",
+            "https://shrikashivishwanath.org/notification"
+          ],
+          "highlight": true,
+          "category": "religious",
+          "subcategory": "hindu_temple",
+          "aliases": [
+            "Shri Kashi Vishvanath Temple",
+            "Kashi Vishwanath Mandir"
+          ],
+          "website": "https://shrikashivishwanath.org/"
+        },
+        "yc_in_up_varanasi_assi_ghat": {
+          "description": "A riverfront ghat at the southern end of Varanasi's central stretch of ghats.",
+          "sources": [
+            "https://www.incredibleindia.gov.in/en/uttar-pradesh/varanasi/sarnath-museum"
+          ],
+          "highlight": true,
+          "category": "heritage",
+          "subcategory": "ghat"
+        },
+        "yc_in_up_varanasi_dhamek_stupa": {
+          "description": "A Buddhist monument in the Sarnath archaeological site, associated with the Buddha's first sermon.",
+          "sources": [
+            "https://varanasi.nic.in/tourist-places/",
+            "https://www.incredibleindia.gov.in/en/uttar-pradesh/varanasi/sarnath"
+          ],
+          "highlight": true,
+          "aliases": [
+            "Dhamekh Stupa"
+          ],
+          "website": "https://www.incredibleindia.gov.in/en/uttar-pradesh/varanasi/sarnath"
+        },
+        "yc_in_up_varanasi_varanasi_junction": {
+          "category": "transport",
+          "subcategory": "railway_station",
+          "aliases": [
+            "Varanasi Cantt",
+            "BSB"
+          ],
+          "sources": [
+            "https://www.wikidata.org/wiki/Q3544938"
+          ]
+        }
+      },
+      "add": {}
+    },
+    "udaipur": {
+      "source": "rajasthan/udaipur/v3-app-fallbacks",
+      "checks": {
+        "places.json": "2cb37e45b84e4ad103a1eddcec9cbc5ac024528e4da8c552914a33f0b39a2511",
+        "city.json": "4a48efbd65ee52c17e863e72b317f2ec2caee10e8d0f21c694741c5dda85141d"
+      },
+      "exclude": [
+        "yc_in_rj_udaipur_jag_mandir",
+        "yc_in_rj_udaipur_shilpgram_udaipur",
+        "yc_in_rj_udaipur_fateh_sagar",
+        "yc_in_rj_udaipur_sajjangarh",
+        "yc_in_rj_udaipur_agasthyavanam_biological_park",
+        "yc_in_rj_udaipur_kingdom_of_mewar"
+      ],
+      "update": {
+        "yc_in_rj_udaipur_city_palace_udaipur": {
+          "description": "The Mewar royal palace complex above Lake Pichola contains courtyards, galleries and the City Palace Museum.",
+          "sources": [
+            "https://citypalacemuseum.org/planyourvisit",
+            "https://www.citypalacemuseum.org/docs/Museum-Visitor-Guide-Online.pdf",
+            "https://www.tourism.rajasthan.gov.in/udaipur.html"
+          ],
+          "highlight": true,
+          "aliases": [
+            "Udaipur City Palace",
+            "City Palace Museum"
+          ],
+          "website": "https://citypalacemuseum.org/planyourvisit",
+          "hours": null,
+          "photo": {
+            "source_page": "https://commons.wikimedia.org/wiki/File:Udaipur-Stadtpalast-04-2018-gje.jpg",
+            "license": "CC BY-SA 4.0",
+            "author": "Gerd Eichmann",
+            "checks": {
+              "local_path": "4fa94f06b3accc35a548c08e08b94c8db850644ab82c7982bd87dcd7f04edd40",
+              "thumbnail_path": "4f15fcad51ab128413c03f56a0dae3b596d49f9aee003db3f43c003c38effc2a"
+            }
+          }
+        },
+        "yc_in_rj_udaipur_fateh_sagar_lake_udaipur": {
+          "description": "An artificial lake north of Lake Pichola with a promenade and views of the surrounding hills.",
+          "sources": [
+            "https://www.tourism.rajasthan.gov.in/udaipur.html"
+          ],
+          "highlight": true,
+          "name": "Fateh Sagar Lake",
+          "website": "https://www.tourism.rajasthan.gov.in/udaipur.html"
+        },
+        "yc_in_rj_udaipur_monsoon_palace": {
+          "description": "Sajjangarh's hilltop palace overlooks Udaipur and its lakes.",
+          "sources": [
+            "https://www.tourism.rajasthan.gov.in/udaipur.html"
+          ],
+          "highlight": true,
+          "aliases": [
+            "Sajjangarh Palace",
+            "Sajjan Garh"
+          ],
+          "website": "https://www.tourism.rajasthan.gov.in/udaipur.html",
+          "photo": {
+            "source_page": "https://commons.wikimedia.org/wiki/File:Monsoon_Palace_(cropped).jpg",
+            "license": "CC BY-SA 4.0",
+            "author": "Roshan Kumar (Photomylife)",
+            "checks": {
+              "local_path": "55802865ccba2413707fcdb7ea112103ff7c01d70be1c2234089363483b852cf",
+              "thumbnail_path": "03fffbccf0dadf3b8ae7ccefd50f158cdeee037ac8c8da323d8fc62dd8eb7170"
+            }
+          }
+        },
+        "yc_in_rj_udaipur_saheliyon_ki_bari": {
+          "description": "A historic garden with fountains and marble pavilions in northern Udaipur.",
+          "sources": [
+            "https://www.tourism.rajasthan.gov.in/udaipur.html"
+          ],
+          "highlight": true,
+          "category": "nature",
+          "subcategory": "garden",
+          "aliases": [
+            "Saheliyon Ki Bari",
+            "Garden of the Maidens"
+          ],
+          "photo": {
+            "source_page": "https://commons.wikimedia.org/wiki/File:Magical_aura_created_by_nature_and_architecture_@_Garden_of_Maidens.jpg",
+            "license": "CC BY-SA 4.0",
+            "author": "Claustrophobhia",
+            "checks": {
+              "local_path": "b1d3bc95cf220eabe70f393a98f7b2c61a358eda56d185af2d93a6ffb70a28e7",
+              "thumbnail_path": "7fc5e3b26164a13ce43d0f7155c240b6df63fb9ad7a2210d96bda9f8581ef6be"
+            }
+          }
+        },
+        "yc_in_rj_udaipur_shilpgram": {
+          "description": "An arts and crafts village in Udaipur run by the West Zone Cultural Centre.",
+          "sources": [
+            "https://wzccindia.com/",
+            "https://www.tourism.rajasthan.gov.in/udaipur.html"
+          ],
+          "highlight": true,
+          "category": "arts_culture",
+          "subcategory": "craft_village",
+          "website": "https://wzccindia.com/"
+        },
+        "yc_in_rj_udaipur_jagmandir_palace": {
+          "description": "An island palace on Lake Pichola. Visitors reach it by boat from Bansi Ghat.",
+          "sources": [
+            "https://www.incredibleindia.gov.in/en/rajasthan/udaipur/jag-mandir-palace"
+          ],
+          "highlight": true,
+          "aliases": [
+            "Jag Mandir",
+            "Jagmandir",
+            "Lake Garden Palace"
+          ],
+          "category": "heritage",
+          "subcategory": "palace",
+          "website": "https://www.incredibleindia.gov.in/en/rajasthan/udaipur/jag-mandir-palace"
+        },
+        "yc_in_rj_udaipur_lake_pichola": {
+          "name": "Lake Pichola Hotel",
+          "website": "https://www.lakepicholahotel.in/",
+          "sources": [
+            "http://www.lakepicholahotel.in/"
+          ]
+        },
+        "yc_in_rj_udaipur_the_new_lake_front": {
+          "category": "hotel",
+          "subcategory": "guest_house",
+          "sources": [
+            "https://www.wikidata.org/wiki/Q111113083"
+          ]
+        },
+        "yc_in_rj_udaipur_the_royal_lake_view_villa": {
+          "category": "hotel",
+          "subcategory": "guest_house",
+          "sources": [
+            "https://www.wikidata.org/wiki/Q111113115"
+          ]
+        }
+      },
+      "add": {
+        "yc_in_rj_udaipur_bansi_ghat": {
+          "name": "Lake Pichola (Bansi Ghat)",
+          "category": "nature",
+          "subcategory": "lake",
+          "coordinates": [
+            24.57532,
+            73.68285
+          ],
+          "description": "A lakeside embarkation point near the City Palace. Boats from Bansi Ghat serve Jag Mandir.",
+          "sources": [
+            "https://www.tourism.rajasthan.gov.in/lake-pichola.html",
+            "https://www.incredibleindia.gov.in/en/rajasthan/udaipur/jag-mandir-palace",
+            "https://mapcarta.com/N10899252562"
+          ],
+          "highlight": true,
+          "aliases": [
+            "Bansi Ghat",
+            "Pichhola Lake",
+            "City Palace Jetty"
+          ],
+          "osm_id": "node/10899252562",
+          "address": "Bansi Ghat, Udaipur",
+          "website": "https://www.tourism.rajasthan.gov.in/lake-pichola.html"
+        },
+        "yc_in_rj_udaipur_maharana_pratap_airport": {
+          "name": "Maharana Pratap Airport",
+          "category": "transport",
+          "subcategory": "airport",
+          "coordinates": [
+            24.618333,
+            73.892778
+          ],
+          "description": "The airport serving Udaipur, near Dabok.",
+          "sources": [
+            "https://aim-india.aai.aero/eaip/eaip-v2-01-2026/eAIP/IN-AD%202.1VAUD-en-GB.html"
+          ],
+          "highlight": false,
+          "aliases": [
+            "Udaipur Airport",
+            "Dabok Airport",
+            "UDR"
+          ],
+          "address": "Dabok, Rajasthan"
+        }
+      }
+    },
+    "manali": {
+      "source": "himachal_pradesh/manali/v3-app-fallbacks",
+      "checks": {
+        "places.json": "2381c7182c5ab7033c9b461286c177789cb187348ed418c6364d969b2a9b5fba",
+        "city.json": "e28aa5e44e7070e521be8f43a0c780fb5fcf4f19b9be26eff36507be056736c6"
+      },
+      "exclude": [
+        "yc_in_hp_manali_hadimba_devi_temple",
+        "yc_in_hp_manali_lehmanali_highway",
+        "yc_in_hp_manali_national_highway_3",
+        "yc_in_hp_manali_tourist_locations_in_manali",
+        "yc_in_hp_manali_jogini_waterfall_manali_india",
+        "yc_in_hp_manali_great_himalyan_nature_park_the_mall"
+      ],
+      "update": {
+        "yc_in_hp_manali_hidimba_devi_temple_dhungri_manali": {
+          "description": "A timber temple set among deodar trees in Dhungri, dedicated to Hidimba Devi.",
+          "sources": [
+            "https://himachaltourism.gov.in/destination/temples/",
+            "https://mapcarta.com/N878699383"
+          ],
+          "highlight": true,
+          "name": "Hidimba Devi Temple",
+          "aliases": [
+            "Hadimba Devi Temple",
+            "Dhungri Temple"
+          ],
+          "coordinates": [
+            32.248385,
+            77.180986
+          ],
+          "osm_id": "node/878699383",
+          "website": "https://himachaltourism.gov.in/destination/temples/",
+          "photo": {
+            "source_page": "https://commons.wikimedia.org/wiki/File:Hidimba_Temple_Manali.jpg",
+            "license": "CC BY-SA 3.0",
+            "author": "Kondephy",
+            "checks": {
+              "local_path": "82fde4e1aeddf05db5c45facdb4001f4d4961feaf31002f8addc7a91d3b638a3",
+              "thumbnail_path": "63bb3a8666c6384e7d24e729098b63cf2ce1f35e775e72a8b030fcedd4ee7e06"
+            }
+          }
+        },
+        "yc_in_hp_manali_manu_temple": {
+          "description": "A stone and timber temple in Old Manali dedicated to the sage Manu.",
+          "sources": [
+            "https://himachaltourism.gov.in/destination/temples/"
+          ],
+          "highlight": true,
+          "website": "https://himachaltourism.gov.in/destination/temples/"
+        },
+        "yc_in_hp_manali_solang_valley": {
+          "description": "A mountain valley north of Manali known for outdoor activities in summer and winter. Availability varies by season and conditions.",
+          "sources": [
+            "https://himachaltourism.gov.in/destination/manali/",
+            "https://www.wikidata.org/wiki/Q12069422"
+          ],
+          "highlight": true,
+          "category": "nature",
+          "subcategory": "valley",
+          "aliases": [
+            "Solang Nallah"
+          ],
+          "website": "https://himachaltourism.gov.in/destination/manali/",
+          "photo": {
+            "source_page": "https://commons.wikimedia.org/wiki/File:Solang_Valley,_Paragliding,_India.jpg",
+            "license": "CC BY 4.0",
+            "author": "Vyacheslav Argenberg",
+            "checks": {
+              "local_path": "b4487769c2126050aeefc9568967bad4abf4dbc2d24f0c10bc32023202521087",
+              "thumbnail_path": "5013d46d2bc07739c1b4dbb43b8651c23b944bd5984a681b7935f9510e4f7f60"
+            }
+          }
+        },
+        "yc_in_hp_manali_vashist_hot_water_springs_and_temple": {
+          "description": "Vashisht village is known for its hot springs and temples dedicated to the sage Vashisht and Lord Ram.",
+          "sources": [
+            "https://himachaltourism.gov.in/destination/temples/"
+          ],
+          "highlight": true,
+          "name": "Vashisht Hot Springs and Temple",
+          "category": "religious",
+          "subcategory": "temple",
+          "aliases": [
+            "Vashist Hot Water Springs",
+            "Vashishth Temple"
+          ],
+          "website": "https://himachaltourism.gov.in/destination/temples/"
+        },
+        "yc_in_hp_manali_van_vihar_park": {
+          "description": "A wooded park near Manali's Mall Road.",
+          "sources": [
+            "https://himachaltourism.gov.in/destination/manali/",
+            "https://mapcarta.com/N860850927"
+          ],
+          "highlight": true,
+          "website": null
+        },
+        "yc_in_hp_manali_old_manali": {
+          "category": "heritage",
+          "subcategory": "historic_district",
+          "description": "Old Manali's lanes have cafés, guesthouses and the Manu Temple.",
+          "sources": [
+            "https://himachaltourism.gov.in/destination/manali/"
+          ],
+          "highlight": true,
+          "website": "https://himachaltourism.gov.in/destination/manali/"
+        },
+        "yc_in_hp_manali_museum_of_himachal_culture_folk_arts": {
+          "name": "Museum of Himachal Culture & Folk Art",
+          "description": "A museum near Hidimba Devi Temple dedicated to the art and culture of Himachal Pradesh.",
+          "address": "Hadimba Temple Road, Siyal, Manali",
+          "website": "https://himachalmuseum.in/",
+          "hours": "Mo-Su 09:00-19:00",
+          "sources": [
+            "https://himachalmuseum.in/"
+          ],
+          "highlight": true
+        }
+      },
+      "add": {
+        "yc_in_hp_manali_manali_bus_terminus": {
+          "name": "Manali Inter State Bus Terminus",
+          "category": "transport",
+          "subcategory": "bus_station",
+          "coordinates": [
+            32.24411,
+            77.18987
+          ],
+          "description": "A bus arrival point by the Mall Road in central Manali.",
+          "sources": [
+            "https://himachaltourism.gov.in/destination/manali/",
+            "https://mapcarta.com/W75891465"
+          ],
+          "highlight": false,
+          "aliases": [
+            "Manali Bus Stand",
+            "Manali ISBT"
+          ],
+          "osm_id": "way/75891465",
+          "address": "Mall Road, Manali"
+        },
+        "yc_in_hp_manali_kullu_manali_airport": {
+          "name": "Kullu–Manali Airport",
+          "category": "transport",
+          "subcategory": "airport",
+          "coordinates": [
+            31.876806,
+            77.15525
+          ],
+          "description": "The airport at Bhuntar serving the Kullu Valley and Manali.",
+          "sources": [
+            "https://aai.aero/en/airports/contact-us/kullu-manali",
+            "https://nocas2.aai.aero/nocas/AAI_Links/GSR770E.pdf"
+          ],
+          "highlight": false,
+          "aliases": [
+            "Bhuntar Airport",
+            "Kullu Airport",
+            "KUU"
+          ],
+          "address": "Bhuntar, Himachal Pradesh"
+        },
+        "yc_in_hp_manali_mall_road": {
+          "name": "Mall Road",
+          "category": "shopping",
+          "subcategory": "market",
+          "coordinates": [
+            32.24441,
+            77.18947
+          ],
+          "description": "A pedestrian shopping street in central Manali with cafés and shops selling woollens and handicrafts.",
+          "address": "The Mall, Siyal, Manali",
+          "osm_id": "way/305817062",
+          "aliases": [
+            "The Mall",
+            "Mall Road Market"
+          ],
+          "sources": [
+            "https://himachaltourism.gov.in/destination/manali/",
+            "https://mapcarta.com/W305817062"
+          ],
+          "highlight": true
+        }
+      }
+    },
+    "rishikesh": {
+      "source": "uttarakhand/rishikesh/v3",
+      "checks": {
+        "places.json": "439f9ea1072d3207188ccb67046d95a1042e9eac83e502e51ad4ffb32ba87196",
+        "city.json": "15ef0d52861a0fb2a4fcbbc3a4fb9603cce50a16eb882d5c25be33b6cdc077fd"
+      },
+      "exclude": [
+        "yc_in_uk_rishikesh_isbt",
+        "yc_in_uk_rishikesh_kunjapuri_temple",
+        "yc_in_uk_rishikesh_india_heritage_research_foundation",
+        "yc_in_uk_rishikesh_song_river",
+        "yc_in_uk_rishikesh_narendra_nagar",
+        "yc_in_uk_rishikesh_neelkanth_mahadev_mela",
+        "yc_in_uk_rishikesh_single_use_plastic_deathbed"
+      ],
+      "update": {
+        "yc_in_uk_rishikesh_triveni_ghat": {
+          "description": "A riverside ghat in central Rishikesh known for its evening Ganga Aarti.",
+          "sources": [
+            "https://www.uttarakhandtourism.gov.in/destination/rishikesh"
+          ],
+          "highlight": true,
+          "aliases": [
+            "Triveni Ghat Aarti"
+          ],
+          "subcategory": "ghat",
+          "website": "https://www.uttarakhandtourism.gov.in/destination/rishikesh",
+          "photo": {
+            "source_page": "https://commons.wikimedia.org/wiki/File:Ganga_Arti_At_Triveni_Ghat_In_Rishikesh.jpg",
+            "license": "CC BY-SA 4.0",
+            "author": "Bhuvi Uniyal",
+            "checks": {
+              "local_path": "e5782e77fde6ccb335b92bf19a6ce12449f299990878b557add3da9883410504",
+              "thumbnail_path": "3a73ad4d6da38f45c5a2311e2d5132bd22a06395cdf3226e5e24a6b92bc2702b"
+            }
+          }
+        },
+        "yc_in_uk_rishikesh_beatles_ashram": {
+          "description": "The former forest ashram visited by the Beatles in 1968, known for its meditation huts and murals.",
+          "sources": [
+            "https://www.incredibleindia.gov.in/en/uttarakhand/rishikesh/beatles-ashram",
+            "https://www.uttarakhandtourism.gov.in/destination/rishikesh"
+          ],
+          "highlight": true,
+          "aliases": [
+            "Chaurasi Kutia",
+            "Chaurasi Kutiya"
+          ],
+          "website": "https://www.incredibleindia.gov.in/en/uttarakhand/rishikesh/beatles-ashram",
+          "photo": {
+            "source_page": "https://commons.wikimedia.org/wiki/File:Beatles_ashram.jpg",
+            "license": "CC BY-SA 4.0",
+            "author": "Utham mandanna",
+            "checks": {
+              "local_path": "2caeb4ad42dbf6e2f7be95c9969613d5d2db643c8ea5aac531a09e224b8e9de6",
+              "thumbnail_path": "d624aae3fcc9566b1b7f6e611744df37dfbcb6b59fe0d5790a8c573f550c496e"
+            }
+          }
+        },
+        "yc_in_uk_rishikesh_parmarth_niketan": {
+          "description": "A riverside ashram in Swarg Ashram known for yoga and meditation programmes.",
+          "sources": [
+            "https://www.uttarakhandtourism.gov.in/destination/rishikesh",
+            "https://www.parmarth.org/"
+          ],
+          "highlight": true,
+          "category": "religious",
+          "subcategory": "ashram",
+          "website": "https://www.parmarth.org/"
+        },
+        "yc_in_uk_rishikesh_bharat_mandir": {
+          "description": "An old Vishnu temple near Triveni Ghat in central Rishikesh.",
+          "sources": [
+            "https://www.uttarakhandtourism.gov.in/destination/rishikesh"
+          ],
+          "highlight": true,
+          "category": "religious",
+          "subcategory": "hindu_temple",
+          "aliases": [
+            "Shri Bharat Mandir"
+          ],
+          "website": "https://www.uttarakhandtourism.gov.in/destination/rishikesh",
+          "photo": {
+            "source_page": "https://commons.wikimedia.org/wiki/File:Bharat_Mandir,_Rishikesh.jpg",
+            "license": "CC BY-SA 4.0",
+            "author": "Opliappan",
+            "checks": {
+              "local_path": "e6faef351c749fe34b0101d447d2eb30f9f08cfb4b9acfd628b561d4b7f360a0",
+              "thumbnail_path": "05c6968e7589101d0e2c7fe70f4be5af3ef88fd2828bc67bbdfb282739e05746"
+            }
+          }
+        },
+        "yc_in_uk_rishikesh_ram_jhula_bridge": {
+          "description": "A suspension bridge over the Ganga beside the Swarg Ashram area.",
+          "sources": [
+            "https://www.uttarakhandtourism.gov.in/destination/rishikesh"
+          ],
+          "highlight": true,
+          "name": "Ram Jhula",
+          "aliases": [
+            "Ram Jhula Bridge"
+          ],
+          "website": "https://www.uttarakhandtourism.gov.in/destination/rishikesh",
+          "photo": {
+            "source_page": "https://commons.wikimedia.org/wiki/File:Ramjhula_-_bridge_over_the_Ganga.jpg",
+            "license": "CC BY-SA 2.0",
+            "author": "Asis K. Chatterjee",
+            "checks": {
+              "local_path": "3d90bb1d511745aec48c544cd4b9f25ed531c1e8884b395e4a40e0c96985d077",
+              "thumbnail_path": "2137136942b8022a724354204f60ae67c49eb6bbbb0f15c47792f4cd9bdf4264"
+            }
+          }
+        },
+        "yc_in_uk_rishikesh_lakshman_jhula": {
+          "description": "A historic suspension bridge over the Ganga. Check current local access before planning a crossing.",
+          "aliases": [
+            "Laxman Jhula",
+            "Lakshman Jhula Bridge"
+          ],
+          "website": "https://www.uttarakhandtourism.gov.in/destination/rishikesh",
+          "sources": [
+            "https://www.uttarakhandtourism.gov.in/destination/rishikesh"
+          ],
+          "photo": {
+            "source_page": "https://commons.wikimedia.org/wiki/File:Rishikesh,_Lakshman_Jhula.jpg",
+            "license": "CC BY 2.0",
+            "author": "McKay Savage from London, UK",
+            "checks": {
+              "local_path": "02ed328e32a4ba18dfd874624562010d62021904321c98371ff2f83b92c0ee6f",
+              "thumbnail_path": "e2775f3a8ab0511577eca5c6ea0e1e1c0bad8ee31fd8816a55c56375b8a8b50a"
+            }
+          }
+        },
+        "yc_in_uk_rishikesh_neer_waterfall": {
+          "description": "A series of waterfalls in the hills above Tapovan, reached by a walking trail.",
+          "sources": [
+            "https://www.incredibleindia.gov.in/en/uttarakhand/rishikesh/top-3-unmissable-waterfalls-in-rishikesh",
+            "https://mapcarta.com/N5050016221"
+          ],
+          "highlight": true,
+          "name": "Neer Garh Waterfall",
+          "coordinates": [
+            30.14308,
+            78.34058
+          ],
+          "category": "nature",
+          "subcategory": "waterfall",
+          "aliases": [
+            "Neer Gahr Waterfall",
+            "Neer Gaddu Waterfall"
+          ],
+          "osm_id": "node/5050016221",
+          "address": "Tehri Garhwal, Uttarakhand",
+          "website": "https://www.incredibleindia.gov.in/en/uttarakhand/rishikesh/top-3-unmissable-waterfalls-in-rishikesh"
+        },
+        "yc_in_uk_rishikesh_yog_nagari_rishikesh_railway_station": {
+          "name": "Yog Nagari Rishikesh Railway Station",
+          "category": "transport",
+          "subcategory": "railway_station",
+          "aliases": [
+            "YNRK"
+          ],
+          "sources": [
+            "https://www.wikidata.org/wiki/Q105686621"
+          ]
+        },
+        "yc_in_uk_rishikesh_rishikesh_bus_station": {
+          "name": "Rishikesh ISBT",
+          "aliases": [
+            "Rishikesh Bus Station",
+            "Rishikesh Bus Stand"
+          ],
+          "sources": [
+            "https://www.uttarakhandtourism.gov.in/destination/rishikesh"
+          ]
+        },
+        "yc_in_uk_rishikesh_ganga_kinare": {
+          "description": "A hotel on the banks of the Ganga in Rishikesh.",
+          "website": "https://www.gangakinare.com/ganga-kinare-rishikesh-hotel-resort/contact/",
+          "sources": [
+            "https://www.gangakinare.com/ganga-kinare-rishikesh-hotel-resort/contact/"
+          ]
+        },
+        "yc_in_uk_rishikesh_jal_and_jalebi": {
+          "name": "Jal & Jalebi",
+          "coordinates": [
+            30.092377,
+            78.288637
+          ],
+          "address": "Ganga Kinare, Virbhadra Road, Rishikesh",
+          "description": "The restaurant at Ganga Kinare serves Indian and other dishes, including Himalayan cuisine.",
+          "website": "https://www.gangakinare.com/experiences.php",
+          "sources": [
+            "https://www.gangakinare.com/experiences.php",
+            "https://www.gangakinare.com/ganga-kinare-rishikesh-hotel-resort/contact/"
+          ]
+        },
+        "yc_in_uk_rishikesh_ganga_view_cafe": {
+          "description": "A riverside café near the thirteen-storey temple at Lakshman Jhula.",
+          "address": "Near 13 Stories Temple, Lakshman Jhula, Rishikesh",
+          "hours": "Mo-Su 10:00-22:00",
+          "website": "https://gangaviewcafe.com/pages/contact",
+          "sources": [
+            "https://gangaviewcafe.com/pages/contact",
+            "https://gangaviewcafe.com/pages/about"
+          ]
+        },
+        "yc_in_uk_rishikesh_the_sitting_elephant": {
+          "description": "A rooftop vegetarian restaurant at EllBee Ganga View.",
+          "address": "355 Haridwar Road, Rishikesh",
+          "hours": "Mo-Su 08:00-22:30",
+          "website": "https://ellbeehotels.com/the-sitting-elephant/rishikesh",
+          "sources": [
+            "https://ellbeehotels.com/the-sitting-elephant/rishikesh"
+          ]
+        }
+      },
+      "add": {
+        "yc_in_uk_rishikesh_dehradun_airport": {
+          "name": "Dehradun Airport (Jolly Grant)",
+          "category": "transport",
+          "subcategory": "airport",
+          "coordinates": [
+            30.190556,
+            78.182222
+          ],
+          "description": "The airport at Jolly Grant serving Dehradun and nearby destinations including Rishikesh.",
+          "sources": [
+            "https://aim-india.aai.aero/eaip-v2/eAIP/EC-AD-2.1VIDN-en-GB.pdf",
+            "https://www.uttarakhandtourism.gov.in/destination/rishikesh"
+          ],
+          "highlight": false,
+          "aliases": [
+            "Jolly Grant Airport",
+            "DED"
+          ],
+          "address": "Jolly Grant, Uttarakhand"
+        }
+      },
+      "name": "Rishikesh"
+    },
+    "goa": {
+      "source": "goa/panjim/v3",
+      "checks": {
+        "places.json": "4c28f79867fa7a435ef4639de39044efec4244d4cc505df3f7ff7c32220f0fe0",
+        "city.json": "2ed39f0d6a6be74be04059c4ffa682c30e6bfc00bffdfb297906783e3329121f"
+      },
+      "exclude": [
+        "yc_in_ga_panjim_panaji",
+        "yc_in_ga_panjim_baga",
+        "yc_in_ga_panjim_baga_beach_in_goa",
+        "yc_in_ga_panjim_miramar",
+        "yc_in_ga_panjim_calangute",
+        "yc_in_ga_panjim_tiswadi_taluk",
+        "yc_in_ga_panjim_battle_of_goa",
+        "yc_in_ga_panjim_porvorim",
+        "yc_in_ga_panjim_ribandar",
+        "yc_in_ga_panjim_guirim",
+        "yc_in_ga_panjim_mapusa_river",
+        "yc_in_ga_panjim_zuari_river",
+        "yc_in_ga_panjim_zuari_bridge",
+        "yc_in_ga_panjim_mandovi_river",
+        "yc_in_ga_panjim_atal_setu_goa"
+      ],
+      "update": {
+        "yc_in_ga_panjim_fort_aguada": {
+          "description": "A Portuguese coastal fort above Sinquerim with laterite ramparts and a historic lighthouse.",
+          "sources": [
+            "https://goa-tourism.com/siteseeing/fort-aguada/"
+          ],
+          "highlight": true,
+          "website": "https://goa-tourism.com/siteseeing/fort-aguada/",
+          "hours": "Mo-Su 09:30-18:00",
+          "photo": {
+            "source_page": "https://commons.wikimedia.org/wiki/File:Fort_Aguada_Goa.JPG",
+            "license": "CC BY-SA 3.0",
+            "author": "Drmarathe",
+            "checks": {
+              "local_path": "b5d25c25fd0c3e138320b654f936396172fe694763a1cec66a042a3fd3729175",
+              "thumbnail_path": "5aa8725af62dfb6043587a5ded889617db3d2a8beb68ac7cda0b1c0e1877f321"
+            }
+          }
+        },
+        "yc_in_ga_panjim_fort_reis_magos": {
+          "description": "A hilltop fort across the Mandovi River from Panaji.",
+          "sources": [
+            "https://goa-tourism.com/fort/reis-magos-fort/"
+          ],
+          "highlight": true,
+          "name": "Reis Magos Fort",
+          "aliases": [
+            "Fort Reis Magos"
+          ],
+          "website": "https://goa-tourism.com/fort/reis-magos-fort/",
+          "photo": {
+            "source_page": "https://commons.wikimedia.org/wiki/File:Reis_Magos_Fort_-_View_from_Mandovi_River.JPG",
+            "license": "CC BY-SA 4.0",
+            "author": "Rajib Ghosh",
+            "checks": {
+              "local_path": "cc45989ed7e3834799f21d943be9bb450f92c80af1ebfe4065576047d637df1a",
+              "thumbnail_path": "b4f90ab89151d58a4659f4f0c3d080bf882cecd4c00d121d5dd7ec2f2c41e77b"
+            }
+          }
+        },
+        "yc_in_ga_panjim_museum_of_christian_art": {
+          "description": "A museum of Goan Christian art in the Convent of Santa Monica in Old Goa. The ticket counter closes at 4:30 pm.",
+          "sources": [
+            "https://museumofchristianart.com/"
+          ],
+          "highlight": true,
+          "website": "https://museumofchristianart.com/",
+          "hours": "Mo-Su 10:00-17:00"
+        },
+        "yc_in_ga_panjim_fontainhas": {
+          "description": "A historic Latin Quarter in Panaji with narrow lanes and Portuguese-era houses.",
+          "sources": [
+            "https://goa-tourism.com/guide/panaji-city/"
+          ],
+          "highlight": true,
+          "category": "heritage",
+          "subcategory": "historic_district",
+          "website": "https://goa-tourism.com/guide/panaji-city/",
+          "aliases": [
+            "Latin Quarter"
+          ],
+          "photo": {
+            "source_page": "https://commons.wikimedia.org/wiki/File:Road_along_Vasco-da-gama_residence_in_Fontainhas,_Panaji.jpg",
+            "license": "CC BY-SA 4.0",
+            "author": "iMahesh",
+            "checks": {
+              "local_path": "2032d5f062293ac2675da81992bca38df7c4476f71b4b20c1959e8d365ed59cf",
+              "thumbnail_path": "98db29a8c1bc16bbac40d33ac7183309a3bd403fbabfe1cc851561e7c751958e"
+            }
+          }
+        },
+        "yc_in_ga_panjim_baga_beach": {
+          "description": "A North Goa beach near Calangute, on the stretch of coast beside Baga Creek.",
+          "sources": [
+            "https://www.goa.gov.in/what_to_see/beaches/"
+          ],
+          "highlight": true,
+          "category": "nature",
+          "subcategory": "beach",
+          "website": "https://www.goa.gov.in/what_to_see/beaches/"
+        },
+        "yc_in_ga_panjim_siridao_beach": {
+          "category": "nature",
+          "subcategory": "beach",
+          "website": "https://www.goa.gov.in/what_to_see/beaches/",
+          "sources": [
+            "https://www.goa.gov.in/what_to_see/beaches/"
+          ]
+        }
+      },
+      "add": {
+        "yc_in_ga_goa_basilica_of_bom_jesus": {
+          "name": "Basilica of Bom Jesus",
+          "category": "religious",
+          "subcategory": "church",
+          "coordinates": [
+            15.499778,
+            73.911528
+          ],
+          "description": "A church in Old Goa's UNESCO World Heritage ensemble that houses the tomb of St Francis Xavier.",
+          "sources": [
+            "https://goa-tourism.com/guide/old-goa-heritage/",
+            "https://whc.unesco.org/document/164616"
+          ],
+          "highlight": true,
+          "website": "https://goa-tourism.com/guide/old-goa-heritage/",
+          "address": "Old Goa, Goa"
+        },
+        "yc_in_ga_goa_se_cathedral": {
+          "name": "Sé Cathedral",
+          "category": "religious",
+          "subcategory": "church",
+          "coordinates": [
+            15.503917,
+            73.912639
+          ],
+          "description": "A cathedral dedicated to St Catherine in the UNESCO-listed churches and convents of Old Goa.",
+          "sources": [
+            "https://goa-tourism.com/church/se-cathedral-goa/",
+            "https://whc.unesco.org/document/164616"
+          ],
+          "highlight": true,
+          "aliases": [
+            "Se Cathedral",
+            "Saint Catherine's Cathedral"
+          ],
+          "website": "https://goa-tourism.com/church/se-cathedral-goa/",
+          "address": "Old Goa, Goa"
+        },
+        "yc_in_ga_goa_calangute_beach": {
+          "name": "Calangute Beach",
+          "category": "nature",
+          "subcategory": "beach",
+          "coordinates": [
+            15.545448,
+            73.754656
+          ],
+          "description": "A North Goa beach between Candolim and Baga. The pin is near the main Calangute beachfront.",
+          "sources": [
+            "https://www.goa.gov.in/what_to_see/beaches/",
+            "https://goatourism.gov.in/wp-content/uploads/2022/02/Demarcation-I.pdf"
+          ],
+          "highlight": true,
+          "address": "Umta Vaddo, Calangute, Goa",
+          "website": "https://www.goa.gov.in/what_to_see/beaches/"
+        },
+        "yc_in_ga_goa_miramar_beach": {
+          "name": "Miramar Beach",
+          "category": "nature",
+          "subcategory": "beach",
+          "coordinates": [
+            15.47668,
+            73.80674
+          ],
+          "description": "A beach in Panaji where the Mandovi approaches the Arabian Sea.",
+          "sources": [
+            "https://www.goa.gov.in/what_to_see/beaches/",
+            "https://mapcarta.com/W89536042"
+          ],
+          "highlight": true,
+          "address": "Miramar, Panaji, Goa",
+          "osm_id": "way/89536042",
+          "website": "https://www.goa.gov.in/what_to_see/beaches/"
+        },
+        "yc_in_ga_goa_colva_beach": {
+          "name": "Colva Beach",
+          "category": "nature",
+          "subcategory": "beach",
+          "coordinates": [
+            15.275914,
+            73.913535
+          ],
+          "description": "A South Goa beach on the Salcete coast near Margao. The pin is near the main beach access.",
+          "sources": [
+            "https://southgoa.nic.in/tourist-place/colva-beach/",
+            "https://static.goavidhansabha.gov.in/goalpub/docs/question_docs/file_33db709a-7669-4e14-af84-cc48bc6aee80.pdf"
+          ],
+          "highlight": true,
+          "address": "Colva, Salcete, Goa",
+          "website": "https://southgoa.nic.in/tourist-place/colva-beach/"
+        },
+        "yc_in_ga_goa_palolem_beach": {
+          "name": "Palolem Beach",
+          "category": "nature",
+          "subcategory": "beach",
+          "coordinates": [
+            15.011469,
+            74.02142
+          ],
+          "description": "A bay and beach in Canacona in southern Goa.",
+          "sources": [
+            "https://southgoa.nic.in/places-of-interest/",
+            "https://www.sciencedirect.com/science/article/abs/pii/S0025326X21013278"
+          ],
+          "highlight": true,
+          "address": "Palolem, Canacona, Goa",
+          "website": "https://southgoa.nic.in/places-of-interest/"
+        },
+        "yc_in_ga_goa_panaji_municipal_market": {
+          "name": "Panaji Municipal Market",
+          "category": "shopping",
+          "subcategory": "market",
+          "coordinates": [
+            15.4995,
+            73.82222
+          ],
+          "description": "A municipal market in Panaji.",
+          "sources": [
+            "https://goa-tourism.com/guide/panaji-city/",
+            "https://mapcarta.com/W1323657968"
+          ],
+          "highlight": true,
+          "aliases": [
+            "Panjim Market"
+          ],
+          "osm_id": "way/1323657968",
+          "address": "Panaji, Goa",
+          "website": "https://goa-tourism.com/guide/panaji-city/"
+        },
+        "yc_in_ga_goa_dabolim_airport": {
+          "name": "Goa International Airport (Dabolim)",
+          "category": "transport",
+          "subcategory": "airport",
+          "coordinates": [
+            15.379839,
+            73.827825
+          ],
+          "description": "The airport at Dabolim, near Vasco da Gama.",
+          "sources": [
+            "https://www.aai.aero/en/airports/goa/dabolim-airport"
+          ],
+          "highlight": false,
+          "aliases": [
+            "Dabolim Airport",
+            "GOI"
+          ],
+          "address": "Dabolim, Goa",
+          "website": "https://www.aai.aero/en/airports/goa/dabolim-airport"
+        },
+        "yc_in_ga_goa_mopa_airport": {
+          "name": "Manohar International Airport (Mopa)",
+          "category": "transport",
+          "subcategory": "airport",
+          "coordinates": [
+            15.7425,
+            73.866944
+          ],
+          "description": "The airport at Mopa in northern Goa.",
+          "sources": [
+            "https://aim-india.aai.aero/eaip-v2-06-2024/eAIP/IN-AD%202.1VOGA-en-GB.html"
+          ],
+          "highlight": false,
+          "aliases": [
+            "Mopa Airport",
+            "GOX"
+          ],
+          "address": "Mopa, Pernem, Goa"
+        },
+        "yc_in_ga_goa_madgaon_junction": {
+          "name": "Madgaon Junction Railway Station",
+          "category": "transport",
+          "subcategory": "railway_station",
+          "coordinates": [
+            15.267886,
+            73.970719
+          ],
+          "description": "A major Konkan Railway station serving Margao in southern Goa.",
+          "sources": [
+            "https://konkanrailway.com/sites/default/files/2025-11/DMP-F-26-09-2025.pdf"
+          ],
+          "highlight": false,
+          "aliases": [
+            "Margao Railway Station",
+            "Madgaon Junction",
+            "MAO"
+          ],
+          "address": "Margao, Goa"
+        }
+      },
+      "name": "Goa",
+      "metadata": {
+        "bbox": [73.681667, 14.899167, 74.336389, 15.799722],
+        "geonames_id": null,
+        "osm_place_id": null,
+        "wikidata_id": "Q1171",
+        "resolution_source": "Panaji planning centre for the Goa destination",
+        "resolution_confidence": null
+      }
+    }
+  }
+}
