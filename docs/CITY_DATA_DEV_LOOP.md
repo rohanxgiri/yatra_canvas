@@ -47,6 +47,10 @@ assets are always available, so omitting this flag retains offline usability.
 
 ## Human repair
 
+For source-bound description proposals, use the
+[AI Enrichment review and export workflow](OFFLINE_TRAVEL_INTELLIGENCE.md).
+Regular curator overlays and repair ZIPs continue to use the following workflow.
+
 From `YatraCanvas-CityPack-Lab`, configure the DataFactory checkout and its Python interpreter in the
 existing Source Settings. Refresh the city baseline using Sync. Find a POI by name, canonical alias,
 stable ID or category. Copy the ID from the normal details view or YatraCanvas's debug diagnostics.

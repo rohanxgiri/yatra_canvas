@@ -1,5 +1,16 @@
 # APIs and data sources
 
+## Offline travel intelligence, 2026-11-22
+
+[IMPLEMENTED] The offline assistant makes no HTTP requests. DataFactory offers a separate,
+explicitly selected teacher for per-place description drafting. By default the CLI uses
+local evidence text and makes no provider calls. The free-only adapter remains controlled
+by DataFactory's existing account confirmation and limits. The loopback adapter uses a
+configured OpenAI-compatible chat-completions URL with no redirects or system proxy.
+Its protocol was checked against the [llama.cpp server documentation](https://github.com/ggml-org/llama.cpp/tree/master/tools/server)
+on 2026-11-22 and tested with an in-memory transport. Live interoperability and provider
+cost/throughput remain [UNKNOWN]. See [source policy](OFFLINE_TRAVEL_INTELLIGENCE.md).
+
 Last reviewed: 2026-09-27
 
 Last verified: 2026-09-20 for Wikimedia Action API rate limits/etiquette; 2026-09-18 for

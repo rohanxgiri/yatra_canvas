@@ -28,6 +28,7 @@ class CityPackRepository {
   final Map<String, Future<Database>> _databases = {};
   final Set<String> _withoutFullTextSearch = {};
   final Map<String, Map<String, dynamic>> _manifests = {};
+  final Map<String, Future<Map<String, Object?>>> _assistantSources = {};
   final Map<String, double> timings = {};
   Database? _cache;
   Future<Database>? _cacheOpening;
@@ -181,6 +182,7 @@ class CityPackRepository {
     String? locationKind,
     int limit = 50,
     int offset = 0,
+    bool includeRuntimeEnrichment = true,
   }) async {
     final db = await database(cityId);
     final watch = Stopwatch()..start();
@@ -276,6 +278,9 @@ class CityPackRepository {
             ? 'category'
             : 'places'}:$cityId'] =
         watch.elapsedMicroseconds / 1000;
+    if (!includeRuntimeEnrichment) {
+      return [for (final row in rows) _place(cityId, row)];
+    }
     final cached = await (await _runtimeCache()).query(
       'enrichment',
       where: 'expires_at > ?',
@@ -297,12 +302,52 @@ class CityPackRepository {
     ];
   }
 
-  Future<Map<String, dynamic>?> getPlace(String cityId, String placeId) async {
+  Future<Map<String, dynamic>?> getPlace(
+    String cityId,
+    String placeId, {
+    bool includeRuntimeEnrichment = true,
+  }) async {
     final watch = Stopwatch()..start();
     final rows = await (await database(cityId))
         .query('places', where: 'id = ?', whereArgs: [placeId], limit: 1);
     timings['detail:$cityId'] = watch.elapsedMicroseconds / 1000;
-    return rows.isEmpty ? null : _withEnrichment(_place(cityId, rows.single));
+    if (rows.isEmpty) return null;
+    final place = _place(cityId, rows.single);
+    return includeRuntimeEnrichment ? _withEnrichment(place) : place;
+  }
+
+  /// Field provenance is optional in schema 1 and bound to the pack checksum.
+  Future<Map<String, Object?>> assistantSources(String cityId) =>
+      _assistantSources.putIfAbsent(
+        cityId,
+        () => _loadAssistantSources(cityId).catchError((Object error) {
+          _assistantSources.remove(cityId);
+          throw error;
+        }),
+      );
+
+  Future<Map<String, Object?>> _loadAssistantSources(String cityId) async {
+    await database(cityId);
+    const file = 'assistant_sources.json';
+    final manifest = _manifests[cityId]!;
+    final expected = (manifest['checksums'] as Map)[file];
+    if (expected == null) return const {};
+    final data = await bundle.load('assets/citypacks/$cityId/$file');
+    final bytes = Uint8List.sublistView(data);
+    if (sha256.convert(bytes).toString() != expected) {
+      throw const FormatException('Invalid assistant source checksum');
+    }
+    final value = jsonDecode(utf8.decode(bytes));
+    if (value is! Map ||
+        value['schema_version'] != 1 ||
+        value['city_id'] != cityId ||
+        value['pack_version'] != manifest['pack_version'] ||
+        value['descriptions'] is! Map<String, dynamic>) {
+      throw const FormatException('Invalid assistant sources');
+    }
+    return Map<String, Object?>.unmodifiable(
+      value['descriptions'] as Map<String, dynamic>,
+    );
   }
 
   Future<List<Map<String, dynamic>>> getNearbyPlaces(
@@ -465,6 +510,7 @@ class CityPackRepository {
   }
 
   Future<void> close() async {
+    _assistantSources.clear();
     for (final future in _databases.values.toList()) {
       await (await future).close();
     }

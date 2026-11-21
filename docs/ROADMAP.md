@@ -1,5 +1,14 @@
 # YatraCanvas roadmap
 
+## Offline travel intelligence, 2026-11-22
+
+[IMPLEMENTED] The first slice covers evidence-bound description drafts, curator review,
+immutable pack export, and an opt-in deterministic assistant in native Discover.
+[PARTIAL] Student dataset and evaluation tools exist. Training and Android inference have
+no acceptance evidence. [PLANNED] Extend field coverage, curate approved multi-city training
+records, and validate optional model packaging on supported devices. See
+[delivery and verification](OFFLINE_TRAVEL_INTELLIGENCE.md).
+
 Last reviewed: 2026-10-15
 
 ## Account library slice, 2026-11-15

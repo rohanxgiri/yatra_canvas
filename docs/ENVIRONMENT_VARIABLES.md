@@ -95,6 +95,7 @@ by the existing online flows.
 | --- | --- | --- | --- | --- | --- | --- |
 | `API_BASE_URL` | YatraCanvas FastAPI | Optional build override | Flutter/build | HTTP(S) origin; release defaults to `https://yatra-canvas.onrender.com`, debug/profile native Android uses `http://10.0.2.2:8000`, other development targets use localhost | Safe public configuration | `[IMPLEMENTED]`; override wins, trailing slashes normalize, credential/path/query/fragment URLs are rejected; never include secrets |
 | `RUN_PRODUCTION_READS` | Flutter contract tests only | Optional, default false | Flutter/test | Explicitly enables GET-only Render smoke checks in `test/production_api_smoke_test.dart` | Non-secret test switch | `[IMPLEMENTED]`; passed with `--dart-define`, not read by the backend; default regression tests skip live access |
+| `ENABLE_OFFLINE_ASSISTANT` | Native Flutter Discover | Optional, default false | Flutter/build | Enables the prepared-city assistant UI through `--dart-define=ENABLE_OFFLINE_ASSISTANT=true` | Non-secret build switch | `[IMPLEMENTED]`; reads installed CityPacks and has no backend configuration |
 
 ## What a developer needs today
 

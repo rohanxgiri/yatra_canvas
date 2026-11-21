@@ -13,6 +13,8 @@ import '../../models/recommendation.dart';
 import '../../models/saved_place.dart';
 import '../../models/trip_start_location.dart';
 import '../../services/place_service.dart';
+import '../../services/city_pack_repository.dart';
+import '../../services/offline_travel_assistant.dart';
 import '../../services/place_image_prefetch_service.dart';
 import '../../services/recommendation_cache.dart';
 import '../../services/recommendation_service.dart';
@@ -36,6 +38,7 @@ import '../../widgets/selection_chip.dart';
 import '../../widgets/yc_skeleton.dart';
 import '../trip_map/trip_map_screen.dart';
 import 'widgets/weather_advisory_card.dart';
+import 'widgets/offline_assistant_sheet.dart';
 
 enum _RecommendationDataState { cold, cached, partial, complete }
 
@@ -1716,8 +1719,30 @@ class _PlaceDiscoveryScreenState extends State<PlaceDiscoveryScreen>
 
   @override
   Widget build(BuildContext context) {
+    final assistantCityId = widget.city.id;
     return YCScaffold(
-      appBar: AppBar(title: const Text('Discover places')),
+      appBar: AppBar(
+        title: const Text('Discover places'),
+        actions: [
+          if (offlineAssistantEnabled && !kIsWeb && assistantCityId != null)
+            FutureBuilder<bool>(
+              future: CityPackRepository.shared.hasCityPack(assistantCityId),
+              builder: (context, snapshot) => snapshot.data == true
+                  ? IconButton(
+                      tooltip: 'Ask about ${widget.city.name}',
+                      icon: const Icon(Icons.question_answer_outlined),
+                      onPressed: () => showOfflineAssistant(
+                        context,
+                        cityId: assistantCityId,
+                        cityName: widget.city.name,
+                        preferences: _effectiveCategories,
+                        itinerary: _optimizedRoute,
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+        ],
+      ),
       bottomNavigationBar: _tripId == null
           ? null
           : SafeArea(
@@ -2400,6 +2425,26 @@ class _PlaceDiscoveryScreenState extends State<PlaceDiscoveryScreen>
                                   ? AppTextStyles.bodyMuted
                                   : AppTextStyles.body,
                             ),
+                            if (offlineAssistantEnabled &&
+                                !kIsWeb &&
+                                recommendation.placeDetails?.baseSource ==
+                                    'city_pack' &&
+                                widget.city.id != null)
+                              TextButton.icon(
+                                onPressed: () => showOfflineAssistant(
+                                  sheetContext,
+                                  cityId: widget.city.id!,
+                                  cityName: widget.city.name,
+                                  placeId: recommendation.id,
+                                  placeName: recommendation.name,
+                                  preferences: _effectiveCategories,
+                                  itinerary: _optimizedRoute,
+                                ),
+                                icon: const Icon(
+                                  Icons.question_answer_outlined,
+                                ),
+                                label: const Text('Ask about this place'),
+                              ),
                             const SizedBox(height: 12),
                             Text(
                               _recommendationMeta(recommendation),

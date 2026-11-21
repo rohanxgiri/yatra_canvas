@@ -1,5 +1,19 @@
 # Architectural decisions
 
+## ADR-032, Review-gated offline travel intelligence
+
+- **Status:** Accepted for the repository implementation, [IMPLEMENTED] for reviewed
+  description export and the opt-in deterministic assistant. Training is [PARTIAL].
+- **Date:** 2026-11-22.
+- **Decision:** Keep DataFactory as the canonical release owner and CityPack Lab as the
+  human review surface. Carry approved description references in an optional checksummed
+  app-pack artifact keyed by canonical place ID. Answer from immutable SQLite, reviewed
+  descriptions and the active itinerary. Leave evidence gaps explicit.
+- **Compatibility:** Legacy version 1 runtime packs and schema 1 manual repair ZIPs
+  continue to work. A different repair schema prevents earlier importers from treating an
+  enrichment approval as an ordinary manual patch. No backend API or migration is required.
+- **Evidence:** [Implementation and verification](OFFLINE_TRAVEL_INTELLIGENCE.md).
+
 Last reviewed: 2026-09-27
 
 ## ADR-031, Hosted Android testing with the existing local-first boundary

@@ -1,5 +1,22 @@
 # YatraCanvas architecture
 
+## Offline travel intelligence, 2026-11-22
+
+[IMPLEMENTED] The optional native Discover assistant uses indexed reads from the installed
+CityPack and reads an already generated itinerary when one is available. It bypasses the
+runtime enrichment cache for factual answers. A reviewed description needs an exact match
+between the SQLite value and the optional checksummed provenance artifact. Legacy packs
+support place discovery and category answers with an explicit missing-description fallback.
+
+[IMPLEMENTED] DataFactory and CityPack Lab use the existing immutable release boundaries
+for approved description repairs. Drafting is an explicit batch-side CLI operation. Pending
+and rejected drafts have no application read path. FastAPI still serves discovery, cache
+refresh and the deterministic planner through its existing contracts.
+
+[PARTIAL] Student dataset preparation, supervised LoRA and evaluation are experimental.
+Runtime model integration and phone performance remain open. See the
+[developer workflow and verification](OFFLINE_TRAVEL_INTELLIGENCE.md).
+
 Last reviewed: 2026-09-27
 
 ## Account library, 2026-11-15

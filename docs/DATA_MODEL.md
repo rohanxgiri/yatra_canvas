@@ -1,5 +1,18 @@
 # Data model
 
+## Reviewed description provenance, 2026-11-22
+
+[IMPLEMENTED] DataFactory enrichment repair ZIP schema 2 extends the existing base-bound
+repair transport for explicitly approved description updates. Ordinary manual repairs remain
+schema 1. The canonical release retains a review record in existing `field_provenance.json`
+with the evidence, prior and approved values, generation metadata, author and timestamp.
+
+[IMPLEMENTED] The optional version 1 `assistant_sources.json` has `city_id`,
+`pack_version` and a `descriptions` map keyed by stable place ID. Each value carries
+`description_sha256`, `source_url`, `license`, `attribution`, and `reviewed_at`.
+It shares the regular app-pack manifest inventory and checksums. No SQLite or PostgreSQL
+migration is required. See [the workflow](OFFLINE_TRAVEL_INTELLIGENCE.md).
+
 Last reviewed: 2026-09-27
 
 The source of truth for the current schema is `backend/app/models/entities.py` and
