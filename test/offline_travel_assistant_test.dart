@@ -136,6 +136,7 @@ void main() {
             .convert(utf8.encode(description))
             .toString(),
       };
+      const access = 'The fixture confirms a step-free visitor entrance.';
       final reviewedPack = CityPackRepository(
         factory: databaseFactoryFfi,
         directory: directory.path,
@@ -145,16 +146,64 @@ void main() {
             'city_id': 'udaipur',
             'pack_version': 'v3-discover-20261118',
             'descriptions': {id: source},
+            'details': {
+              id: {
+                'accessibility': {
+                  ...source,
+                  'kind': 'factual_excerpt',
+                  'value': access,
+                },
+              },
+            },
           },
         ),
       );
       addTearDown(reviewedPack.close);
       await packs.close();
-      final answer = await OfflineTravelAssistant(packs: reviewedPack)
-          .answer(cityId: 'udaipur', placeId: id, question: question);
+      final reviewedAssistant = OfflineTravelAssistant(packs: reviewedPack);
+      final answer = await reviewedAssistant.answer(
+        cityId: 'udaipur',
+        placeId: id,
+        question: question,
+      );
       expect(answer.text, description);
       expect(answer.reviewedOn, '2026-06-01');
       expect(answer.attribution, 'Test fixture · CC0-1.0');
+      final accessibility = await reviewedAssistant.answer(
+        cityId: 'udaipur',
+        placeId: id,
+        question: 'Is this place wheelchair accessible?',
+      );
+      expect(accessibility.text, access);
+      expect(accessibility.source, 'https://www.wikidata.org/wiki/Q1');
+      final missing = await reviewedAssistant.answer(
+        cityId: 'udaipur',
+        placeId: id,
+        question: 'What facilities are here?',
+      );
+      expect(missing.text, contains('don’t have verified information'));
+      expect(missing.source, isNull);
+    },
+  );
+
+  test(
+    'resolves known aliases and declines live status across three packs',
+    () async {
+      const cases = [
+        ('jaipur', 'Hawa Mahal', 'Hawa Mahal Jaipur'),
+        ('udaipur', 'Udaipur City Palace', 'City Palace, Udaipur'),
+        ('varanasi', 'Assi Ghat Mandir', 'Assi Ghat'),
+      ];
+      for (final (city, query, name) in cases) {
+        final answer = await assistant.answer(cityId: city, question: query);
+        expect(answer.text, contains('$name is listed under Heritage'));
+        final live = await assistant.answer(
+          cityId: city,
+          question: 'Is $query open now?',
+        );
+        expect(live.text, contains('can’t confirm current conditions'));
+        expect(live.source, isNull);
+      }
     },
   );
 
@@ -192,6 +241,13 @@ void main() {
     expect(answer.text, contains('First stop'));
     expect(answer.text, isNot(contains('Missed stop')));
     expect(itinerary.places.length, 2);
+    final highlights = await assistant.answer(
+      cityId: 'jaipur',
+      question: 'What are the highlights of my itinerary?',
+      itinerary: itinerary,
+    );
+    expect(highlights.text, contains('Day 2: First stop'));
+    expect(highlights.text, isNot(contains('Missed stop')));
   });
 
   testWidgets('cancels old answers and stays usable on a small screen', (

@@ -1,5 +1,17 @@
 # YatraCanvas architecture
 
+## Offline intelligence phase two, 2026-11-22
+
+[IMPLEMENTED] Evidence batches checkpoint proposals against canonical release
+fingerprints. The Lab exports field decisions and DataFactory applies approved
+repairs through the existing immutable release flow. Discover can read reviewed
+supplemental excerpts from the checksummed assistant sidecar.
+
+[PARTIAL] The student experiment scores raw JSON, grounding, and fallback
+separately. The constrained decoder selects among existing contextual responses.
+The optional model artifact store verifies installs. Native runtime binding and
+real-city student acceptance remain open. [Phase 2 workflow](OFFLINE_INTELLIGENCE_PHASE_TWO.md)
+
 ## Offline travel intelligence, 2026-11-22
 
 [IMPLEMENTED] The optional native Discover assistant uses indexed reads from the installed

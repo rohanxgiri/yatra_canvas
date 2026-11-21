@@ -317,7 +317,22 @@ class CityPackRepository {
   }
 
   /// Field provenance is optional in schema 1 and bound to the pack checksum.
-  Future<Map<String, Object?>> assistantSources(String cityId) =>
+  Future<Map<String, Object?>> assistantSources(String cityId) async {
+    final descriptions = (await _assistantEvidence(cityId))['descriptions'];
+    return descriptions is Map<String, Object?> ? descriptions : const {};
+  }
+
+  Future<Object?> assistantDetail(
+    String cityId,
+    String placeId,
+    String field,
+  ) async {
+    final details = (await _assistantEvidence(cityId))['details'];
+    final fields = details is Map ? details[placeId] : null;
+    return fields is Map ? fields[field] : null;
+  }
+
+  Future<Map<String, Object?>> _assistantEvidence(String cityId) =>
       _assistantSources.putIfAbsent(
         cityId,
         () => _loadAssistantSources(cityId).catchError((Object error) {
@@ -345,9 +360,12 @@ class CityPackRepository {
         value['descriptions'] is! Map<String, dynamic>) {
       throw const FormatException('Invalid assistant sources');
     }
-    return Map<String, Object?>.unmodifiable(
-      value['descriptions'] as Map<String, dynamic>,
-    );
+    return {
+      'descriptions': Map<String, Object?>.unmodifiable(
+        value['descriptions'] as Map<String, Object?>,
+      ),
+      'details': value['details'],
+    };
   }
 
   Future<List<Map<String, dynamic>>> getNearbyPlaces(

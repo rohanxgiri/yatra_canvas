@@ -1,5 +1,17 @@
 # Architectural decisions
 
+## ADR-033, Supplemental excerpts and constrained student evaluation
+
+- **Status:** [IMPLEMENTED] for supplemental review and fixture evaluation.
+  [PARTIAL] for real-corpus and device acceptance.
+- **Decision:** Preserve canonical IDs and pack schema 1. Use repair ZIP schema 3
+  for per-field batch approvals. Store supplemental values in canonical provenance
+  and project reviewed excerpts into the optional checksummed assistant sidecar.
+- **Model experiment:** Keep the typed answer contract and compare raw and constrained
+  output against deterministic retrieval. Retain separate format, grounding, and
+  fallback metrics. The app answer path continues to read the pack.
+- **Evidence:** [Phase 2 workflow and results](OFFLINE_INTELLIGENCE_PHASE_TWO.md).
+
 ## ADR-032, Review-gated offline travel intelligence
 
 - **Status:** Accepted for the repository implementation, [IMPLEMENTED] for reviewed

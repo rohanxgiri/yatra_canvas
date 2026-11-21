@@ -1,5 +1,14 @@
 # YatraCanvas roadmap
 
+## Offline intelligence phase two, 2026-11-22
+
+[IMPLEMENTED] Batch checkpoints, multi-field review, approved excerpt projection,
+and additional deterministic assistant answers. [PARTIAL] Structured student
+evaluation and model artifact verification have fixture evidence. [PLANNED] Approve
+licensed records across real city splits, benchmark an instruction-tuned student
+and its quantizations, and validate a native runtime on Android.
+[Measurements and next milestone](OFFLINE_INTELLIGENCE_PHASE_TWO.md)
+
 ## Offline travel intelligence, 2026-11-22
 
 [IMPLEMENTED] The first slice covers evidence-bound description drafts, curator review,

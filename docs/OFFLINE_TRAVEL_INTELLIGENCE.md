@@ -2,6 +2,9 @@
 
 Updated 2026-11-22.
 
+Phase 2 builds on this workflow with resumable multi-field batches, a stronger
+student evaluator, and model artifact verification. [Phase 2 guide and results](OFFLINE_INTELLIGENCE_PHASE_TWO.md)
+
 ## What runs
 
 | Area | Status | Evidence and scope |

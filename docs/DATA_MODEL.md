@@ -1,5 +1,14 @@
 # Data model
 
+## Reviewed supplemental excerpts, 2026-11-22
+
+[IMPLEMENTED] DataFactory repair ZIP schema 3 binds each field decision to a stable place
+ID, a draft digest, and the canonical release fingerprint. Schema 1 and 2 repairs retain
+their existing readers. Supplemental fields are stored in canonical
+`field_provenance.json` and projected into the optional `details` map of
+`assistant_sources.json`. The existing CityPack schema and SQLite tables support
+both legacy and supplemental releases. [Phase 2 field contract](OFFLINE_INTELLIGENCE_PHASE_TWO.md)
+
 ## Reviewed description provenance, 2026-11-22
 
 [IMPLEMENTED] DataFactory enrichment repair ZIP schema 2 extends the existing base-bound

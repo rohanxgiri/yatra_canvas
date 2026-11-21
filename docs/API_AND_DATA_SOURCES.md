@@ -1,5 +1,12 @@
 # APIs and data sources
 
+## Offline enrichment batches, 2026-11-22
+
+[IMPLEMENTED] The local DataFactory batch CLI reads operator-supplied evidence and
+checkpoints deterministic proposals. The Lab imports and exports local review
+artifacts. Flutter reads approved supplemental excerpts from bundled packs. No
+backend endpoints are required. [Source policy and commands](OFFLINE_INTELLIGENCE_PHASE_TWO.md)
+
 ## Offline travel intelligence, 2026-11-22
 
 [IMPLEMENTED] The offline assistant makes no HTTP requests. DataFactory offers a separate,
