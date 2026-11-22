@@ -116,75 +116,98 @@ void main() {
     expect(packs.timings.keys, contains('search:jaipur'));
   });
 
-  test(
-    'serves reviewed attribution with a matching description hash',
-    () async {
-      final row = (await (await packs.database('udaipur')).query(
-        'places',
-        where: 'length(description) BETWEEN 15 AND 500',
-        limit: 1,
-      )).single;
-      const question = 'Why should I visit this place?';
-      final description = row['description'] as String;
-      final id = row['id'] as String;
-      final source = {
-        'source_url': 'https://www.wikidata.org/wiki/Q1',
-        'license': 'CC0-1.0',
-        'attribution': 'Test fixture',
-        'reviewed_at': '2026-06-01T00:00:00Z',
-        'description_sha256': sha256
-            .convert(utf8.encode(description))
-            .toString(),
-      };
-      const access = 'The fixture confirms a step-free visitor entrance.';
-      final reviewedPack = CityPackRepository(
-        factory: databaseFactoryFfi,
-        directory: directory.path,
-        bundle: _PackAssets(
-          sources: {
-            'schema_version': 1,
-            'city_id': 'udaipur',
-            'pack_version': 'v3-discover-20261118',
-            'descriptions': {id: source},
-            'details': {
-              id: {
-                'accessibility': {
-                  ...source,
-                  'kind': 'factual_excerpt',
-                  'value': access,
-                },
+  test('serves reviewed attribution with a matching description hash', () async {
+    final row = (await (await packs.database('udaipur')).query(
+      'places',
+      where: 'length(description) BETWEEN 15 AND 500',
+      limit: 1,
+    )).single;
+    const question = 'Why should I visit this place?';
+    final description = row['description'] as String;
+    final id = row['id'] as String;
+    final source = {
+      'source_url': 'https://www.wikidata.org/wiki/Q1',
+      'license': 'CC0-1.0',
+      'attribution': 'Test fixture',
+      'reviewed_at': '2026-06-01T00:00:00Z',
+      'description_sha256': sha256.convert(utf8.encode(description)).toString(),
+    };
+    const access = 'The fixture confirms a step-free visitor entrance.';
+    const architecture =
+        'The fixture describes a stone entrance and a vaulted hall.';
+    const interests =
+        'The fixture suggests a visit for design and architecture enthusiasts.';
+    final reviewedPack = CityPackRepository(
+      factory: databaseFactoryFfi,
+      directory: directory.path,
+      bundle: _PackAssets(
+        sources: {
+          'schema_version': 1,
+          'city_id': 'udaipur',
+          'pack_version': 'v3-discover-20261118',
+          'descriptions': {id: source},
+          'details': {
+            id: {
+              'accessibility': {
+                ...source,
+                'kind': 'factual_excerpt',
+                'value': access,
+              },
+              'architectural_significance': {
+                ...source,
+                'kind': 'factual_excerpt',
+                'value': architecture,
+              },
+              'tourist_interests': {
+                ...source,
+                'kind': 'editorial_excerpt',
+                'value': interests,
               },
             },
           },
-        ),
-      );
-      addTearDown(reviewedPack.close);
-      await packs.close();
-      final reviewedAssistant = OfflineTravelAssistant(packs: reviewedPack);
-      final answer = await reviewedAssistant.answer(
-        cityId: 'udaipur',
-        placeId: id,
-        question: question,
-      );
-      expect(answer.text, description);
-      expect(answer.reviewedOn, '2026-06-01');
-      expect(answer.attribution, 'Test fixture · CC0-1.0');
-      final accessibility = await reviewedAssistant.answer(
-        cityId: 'udaipur',
-        placeId: id,
-        question: 'Is this place wheelchair accessible?',
-      );
-      expect(accessibility.text, access);
-      expect(accessibility.source, 'https://www.wikidata.org/wiki/Q1');
-      final missing = await reviewedAssistant.answer(
-        cityId: 'udaipur',
-        placeId: id,
-        question: 'What facilities are here?',
-      );
-      expect(missing.text, contains('don’t have verified information'));
-      expect(missing.source, isNull);
-    },
-  );
+        },
+      ),
+    );
+    addTearDown(reviewedPack.close);
+    await packs.close();
+    final reviewedAssistant = OfflineTravelAssistant(packs: reviewedPack);
+    final answer = await reviewedAssistant.answer(
+      cityId: 'udaipur',
+      placeId: id,
+      question: question,
+    );
+    expect(answer.text, description);
+    expect(answer.reviewedOn, '2026-06-01');
+    expect(answer.attribution, 'Test fixture · CC0-1.0');
+    final accessibility = await reviewedAssistant.answer(
+      cityId: 'udaipur',
+      placeId: id,
+      question: 'Is this place wheelchair accessible?',
+    );
+    expect(accessibility.text, access);
+    expect(accessibility.source, 'https://www.wikidata.org/wiki/Q1');
+    final architecturalAnswer = await reviewedAssistant.answer(
+      cityId: 'udaipur',
+      placeId: id,
+      question: 'What makes this attraction different?',
+    );
+    expect(architecturalAnswer.text, architecture);
+    expect(architecturalAnswer.source, accessibility.source);
+    final interestAnswer = await reviewedAssistant.answer(
+      cityId: 'udaipur',
+      placeId: id,
+      question: 'What interests does this place suit?',
+    );
+    expect(interestAnswer.text, 'Reviewed tourist interests\n$interests');
+    expect(interestAnswer.source, accessibility.source);
+    final missing = await reviewedAssistant.answer(
+      cityId: 'udaipur',
+      placeId: id,
+      question: 'What facilities are here?',
+    );
+    expect(missing.text, contains('don’t have verified information'));
+    expect(missing.source, isNull);
+  });
 
   test(
     'resolves known aliases and declines live status across three packs',
@@ -262,7 +285,27 @@ void main() {
         ),
         (
           'Compare ${fixture.place} and ${fixture.second}',
-          [fixture.place, fixture.second],
+          [fixture.place, fixture.second, 'min on site'],
+        ),
+        (
+          'Is ${fixture.place} a historical attraction?',
+          [fixture.place, 'listed under'],
+        ),
+        (
+          'Which two attractions should I compare?',
+          ['From this city pack', 'min on site'],
+        ),
+        (
+          'What is the architectural significance of ${fixture.place}?',
+          [unavailable],
+        ),
+        (
+          'What information is unavailable offline for ${fixture.place}?',
+          [fixture.place, 'tourist interests'],
+        ),
+        (
+          'Why was ${fixture.place} added to my itinerary?',
+          ['Open a generated itinerary'],
         ),
         (fixture.ambiguous, [unavailable]),
         ('Tell me about Saturn Palace', [unavailable]),
@@ -286,11 +329,11 @@ void main() {
         if (index == 0) {
           // ignore: avoid_print
           print(
-            'PHASE3_COLD_MS ${fixture.city} ${clock.elapsedMicroseconds / 1000}',
+            'PHASE4_COLD_MS ${fixture.city} ${clock.elapsedMicroseconds / 1000}',
           );
           // ignore: avoid_print
           print(
-            'PHASE3_SQLITE_MS ${fixture.city} '
+            'PHASE4_SQLITE_MS ${fixture.city} '
             'install=${packs.timings['install:${fixture.city}']} '
             'open=${packs.timings['open:${fixture.city}']}',
           );
@@ -306,11 +349,11 @@ void main() {
       }
       // ignore: avoid_print
       print(
-        'PHASE3_WARM_MS ${fixture.city} ${clock.elapsedMicroseconds / 30000}',
+        'PHASE4_WARM_MS ${fixture.city} ${clock.elapsedMicroseconds / 30000}',
       );
       // ignore: avoid_print
       print(
-        'PHASE3_RSS_DELTA_BYTES ${fixture.city} '
+        'PHASE4_RSS_DELTA_BYTES ${fixture.city} '
         '${ProcessInfo.currentRss - initialRss}',
       );
     });
@@ -350,6 +393,13 @@ void main() {
     expect(answer.text, contains('First stop'));
     expect(answer.text, isNot(contains('Missed stop')));
     expect(itinerary.places.length, 2);
+    final reason = await assistant.answer(
+      cityId: 'jaipur',
+      question: 'Why was First stop added to my itinerary?',
+      itinerary: itinerary,
+    );
+    expect(reason.text, contains('day 2, stop 2'));
+    expect(reason.text, contains('doesn’t record why'));
     final highlights = await assistant.answer(
       cityId: 'jaipur',
       question: 'What are the highlights of my itinerary?',

@@ -1,5 +1,14 @@
 # YatraCanvas architecture
 
+## Offline intelligence phase four, 2026-11-22
+
+[IMPLEMENTED] DataFactory binds evidence collection jobs to canonical releases,
+replays cached snapshots, and separates source support, review, training, and
+publication decisions. CityPack Lab can restore saved decisions for the exact
+batch and release. The deterministic assistant reads approved architecture and
+interest fields through the existing checksummed sidecar.
+[Phase 4 workflow and measurements](OFFLINE_INTELLIGENCE_PHASE_FOUR.md)
+
 ## Offline intelligence phase three, 2026-11-22
 
 [IMPLEMENTED] DataFactory explains eligibility at canonical release, place, and

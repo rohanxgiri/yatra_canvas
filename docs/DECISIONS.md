@@ -1,5 +1,17 @@
 # Architectural decisions
 
+## ADR-035, Resumable evidence jobs and source-supported coverage
+
+- **Status:** [IMPLEMENTED] for bounded collection, revision audit and review
+  restoration. Real training and distribution remain [PARTIAL].
+- **Decision:** Treat exact archive support, curator approval, release readiness
+  and training eligibility as separate facts. Keep Wikivoyage recovery
+  receipts in local review. Keep attributed structured renderings outside the
+  existing exact-excerpt training policy.
+- **Decision:** Resume from cached evidence under the original release and
+  inventory. Freeze a generated review queue by plan digest.
+- **Evidence:** [Phase 4 audit](OFFLINE_INTELLIGENCE_PHASE_FOUR.md).
+
 ## ADR-034, Canonical field eligibility and provenance recovery
 
 - **Status:** [IMPLEMENTED] for audited eligibility and curator-gated recovery.

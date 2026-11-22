@@ -1,5 +1,14 @@
 # Data model
 
+## Evidence collection and saved review decisions, 2026-11-22
+
+[IMPLEMENTED] Collection manifests bind ordered Wikidata item IDs and job scope
+to the canonical release fingerprint. Local evidence receipts retain source
+identity, revision, capture time and SHA-256. An optional structured property
+scopes a referenced claim to an allowed field. Batch decisions may retain the
+curator's decision time and a reason code. The existing repair and CityPack
+schemas read earlier artifacts. [Phase 4 review contract](OFFLINE_INTELLIGENCE_PHASE_FOUR.md)
+
 ## Field eligibility and source receipts, 2026-11-22
 
 [IMPLEMENTED] The local eligibility artifact lists canonical release

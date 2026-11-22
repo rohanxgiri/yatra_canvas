@@ -56,6 +56,8 @@ class OfflineTravelAssistant {
   static const _placeFields = {
     'historical_significance': 'history',
     'cultural_significance': 'cultural significance',
+    'architectural_significance': 'architecture',
+    'tourist_interests': 'tourist interests',
     'detailed_description': 'more details',
     'accessibility': 'accessibility',
     'facilities': 'facilities',
@@ -67,6 +69,7 @@ class OfflineTravelAssistant {
     'why_visit': 'Reviewed visit highlight',
     'family_guidance': 'Reviewed family guidance',
     'visitor_guidance': 'Reviewed visitor guidance',
+    'tourist_interests': 'Reviewed tourist interests',
   };
 
   static final _timeSensitive = RegExp(
@@ -101,6 +104,12 @@ class OfflineTravelAssistant {
     'cultural_significance': RegExp(
       r'^what is the cultural significance of (.+)$',
     ),
+    'architectural_significance': RegExp(
+      r'^(?:what is the architectural significance of|tell me about the architecture of) (.+)$',
+    ),
+    'tourist_interests': RegExp(
+      r'^(?:what interests does (.+?) suit|tourist interests for (.+))$',
+    ),
     'detailed_description': RegExp(
       r'^(?:what verified details are recorded for|tell me more about) (.+)$',
     ),
@@ -124,6 +133,10 @@ class OfflineTravelAssistant {
     'why is this place famous': 'fame',
     'is it worth visiting': 'why_visit',
     'what can i expect to see': 'why_visit',
+    'what can i see here': 'why_visit',
+    'what makes this attraction different': 'architectural_significance',
+    'what is the architectural significance here': 'architectural_significance',
+    'what interests does this place suit': 'tourist_interests',
     'why should i add this place to my itinerary': 'why_visit',
     'what facilities are here': 'facilities',
     'is it wheelchair accessible': 'accessibility',
@@ -168,6 +181,32 @@ class OfflineTravelAssistant {
     if (!similarToFocusedPlace && _timeSensitive.hasMatch(text)) {
       return _dynamic;
     }
+    final itineraryEntry = RegExp(r'^why was (.+?) added to my itinerary$')
+        .firstMatch(text)
+        ?.group(1);
+    if (itineraryEntry != null) {
+      final stops = _orderedStops(itinerary);
+      if (stops.isEmpty) {
+        return const OfflineTravelAnswer(
+          'Open a generated itinerary to check its stops.',
+        );
+      }
+      if (const {
+        'this place',
+        'this attraction',
+        'it',
+      }.contains(itineraryEntry)) {
+        return _itineraryReason(stops.where((stop) => stop.placeId == placeId));
+      }
+      final direct = stops
+          .where((stop) => _normalize(stop.name) == itineraryEntry)
+          .toList();
+      if (direct.isNotEmpty) return _itineraryReason(direct);
+      final place = await _findPlace(cityId, cityTerm, itineraryEntry);
+      return _itineraryReason(
+        stops.where((stop) => stop.placeId == place?['id']),
+      );
+    }
     final day = RegExp(
       r'^(?:what (?:can i visit|is planned|have i planned) on |summarize )day '
       r'(\d{1,2}|one|two|three|four|five|six|seven)$',
@@ -210,7 +249,7 @@ class OfflineTravelAssistant {
     }
 
     final missingFor = RegExp(
-      r'^what information is missing(?: (?:about|for) (.+))?$',
+      r'^what information is (?:missing|unavailable offline)(?: (?:about|for) (.+))?$',
     ).firstMatch(text);
     if (missingFor != null) {
       final name = missingFor.group(1);
@@ -236,6 +275,26 @@ class OfflineTravelAssistant {
             : 'Reviewed details missing for ${place['name']}\n'
                   '${missing.map((label) => '• $label').join('\n')}',
       );
+    }
+    final historical = RegExp(
+      r'^is (.+?) (?:a historical|an historic|a historic) attraction$',
+    ).firstMatch(text)?.group(1);
+    if (historical != null) {
+      final focused = const {'this', 'this place', 'it'}.contains(historical);
+      final place = focused
+          ? (placeId == null
+                ? null
+                : await packs.getPlace(
+                    cityId,
+                    placeId,
+                    includeRuntimeEnrichment: false,
+                  ))
+          : await _findPlace(cityId, cityTerm, historical);
+      return place == null
+          ? _unavailable
+          : OfflineTravelAnswer(
+              '${place['name']} is listed under ${_category(place)} in this city pack.',
+            );
     }
     final contextField = _contextDetails[text];
     if (contextField != null && placeId != null) {
@@ -338,10 +397,30 @@ class OfflineTravelAssistant {
       if (first == null || second == null || first['id'] == second['id']) {
         return _unavailable;
       }
-      return OfflineTravelAnswer(
-        '${first['name']} is listed under ${_category(first)}. '
-        '${second['name']} is listed under ${_category(second)}.',
+      return _compare(first, second);
+    }
+    if (text == 'which two attractions should i compare') {
+      final places = await packs.getCityPlaces(
+        cityId,
+        categories: _sightseeing.map((item) => item.apiValue).toList(),
+        limit: 25,
+        includeRuntimeEnrichment: false,
       );
+      final first = places.firstOrNull;
+      if (first == null) return _unavailable;
+      final alternatives = places
+          .skip(1)
+          .where(
+            (place) =>
+                _normalize(place['name'] as String) !=
+                _normalize(first['name'] as String),
+          );
+      final second =
+          alternatives
+              .where((place) => place['category'] != first['category'])
+              .firstOrNull ??
+          alternatives.firstOrNull;
+      return second == null ? _unavailable : _compare(first, second);
     }
 
     final similar = RegExp(
@@ -500,6 +579,38 @@ class OfflineTravelAssistant {
       return _citedAnswer(entry, entry['value'] as String, label: label);
     }
     return null;
+  }
+
+  static OfflineTravelAnswer _itineraryReason(
+    Iterable<OptimizedRoutePlace> matches,
+  ) {
+    if (matches.length != 1) {
+      return const OfflineTravelAnswer(
+        'I couldn’t identify a single matching stop in your itinerary.',
+      );
+    }
+    final stop = matches.single;
+    return OfflineTravelAnswer(
+      'Your itinerary lists ${stop.name} on day ${stop.dayNumber}, stop ${stop.visitOrder}. '
+      'The itinerary doesn’t record why it was added.',
+    );
+  }
+
+  static OfflineTravelAnswer _compare(
+    Map<String, dynamic> first,
+    Map<String, dynamic> second,
+  ) {
+    String summary(Map<String, dynamic> place) {
+      final minutes = place['recommended_visit_minutes'];
+      final estimate = minutes is int && minutes > 0
+          ? ' · about $minutes min on site'
+          : '';
+      return '• ${place['name']} (${_category(place)})$estimate';
+    }
+
+    return OfflineTravelAnswer(
+      'From this city pack\n${summary(first)}\n${summary(second)}',
+    );
   }
 
   Future<OfflineTravelAnswer> _explain(

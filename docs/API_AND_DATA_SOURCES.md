@@ -1,5 +1,15 @@
 # APIs and data sources
 
+## Archived listing evidence, 2026-11-22
+
+[IMPLEMENTED] DataFactory can explicitly request a Wikivoyage revision at or
+before a stored legacy retrieval timestamp. A linked listing ID, identity
+check, source revision, and text match are required for source support. These
+receipts remain local evidence for rights and curator review.
+[MediaWiki Revisions API](https://www.mediawiki.org/wiki/API:Revisions) ·
+[Wikimedia Terms of Use](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use) ·
+[Phase 4 source handling](OFFLINE_INTELLIGENCE_PHASE_FOUR.md)
+
 ## Wikidata evidence capture, 2026-11-22
 
 [IMPLEMENTED] DataFactory can explicitly fetch public Wikidata entity JSON with

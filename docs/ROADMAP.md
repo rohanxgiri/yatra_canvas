@@ -1,5 +1,14 @@
 # YatraCanvas roadmap
 
+## Offline intelligence phase four, 2026-11-22
+
+[IMPLEMENTED] Bounded evidence collection, historical listing recovery, saved
+batch review sessions, rotating corpus audits and expanded offline answers.
+[PARTIAL] Real data review awaits curator decisions and review of share-alike
+attribution obligations. [PLANNED] Build a diverse approved corpus and make
+training and Android runtime decisions against held-out evidence.
+[Phase 4 results](OFFLINE_INTELLIGENCE_PHASE_FOUR.md)
+
 ## Offline intelligence phase three, 2026-11-22
 
 [IMPLEMENTED] Per-field eligibility reporting, revision-bound Wikidata replay,
