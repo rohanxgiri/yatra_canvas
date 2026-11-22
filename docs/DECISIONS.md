@@ -1,5 +1,17 @@
 # Architectural decisions
 
+## ADR-034, Canonical field eligibility and provenance recovery
+
+- **Status:** [IMPLEMENTED] for audited eligibility and curator-gated recovery.
+  Real corpus preparation is [PARTIAL] pending approved sources.
+- **Decision:** Treat a place reference and a field source receipt as distinct.
+  Approve an exact existing description against a verified revision through
+  the same immutable repair workflow used for reviewed new fields.
+- **Decision:** Keep structured heritage renderings attributable and outside
+  the current exact-excerpt corpus policy. The verified local teacher terms
+  exception retains its existing scope.
+- **Evidence:** [Phase 3 audit and selected sources](OFFLINE_INTELLIGENCE_PHASE_THREE.md).
+
 ## ADR-033, Supplemental excerpts and constrained student evaluation
 
 - **Status:** [IMPLEMENTED] for supplemental review and fixture evaluation.

@@ -1,5 +1,15 @@
 # APIs and data sources
 
+## Wikidata evidence capture, 2026-11-22
+
+[IMPLEMENTED] DataFactory can explicitly fetch public Wikidata entity JSON with
+the configured project User-Agent. It caches HTTPS responses with a revision,
+retrieval timestamp, and digest. Replay checks the canonical QID, name or alias,
+and coordinates before creating local proposals. The app and Lab read local
+artifacts. [Wikidata data access](https://www.wikidata.org/wiki/Wikidata:Data_access),
+[Wikidata licensing](https://www.wikidata.org/wiki/Wikidata:Licensing),
+[source rights and workflow](OFFLINE_INTELLIGENCE_PHASE_THREE.md)
+
 ## Offline enrichment batches, 2026-11-22
 
 [IMPLEMENTED] The local DataFactory batch CLI reads operator-supplied evidence and

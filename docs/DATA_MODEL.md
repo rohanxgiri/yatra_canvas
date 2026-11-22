@@ -1,5 +1,17 @@
 # Data model
 
+## Field eligibility and source receipts, 2026-11-22
+
+[IMPLEMENTED] The local eligibility artifact lists canonical release
+fingerprints, field coverage, overlapping rejection reasons, and current
+projection and training decisions. Schema 3 reviews can record an optional
+Wikidata revision, snapshot SHA-256 and statement ID. A provenance-only
+description approval binds the corroborating source to the exact existing
+text, canonical identity and release. On explicit apply, the existing
+`field_provenance.json` retains the receipt and reviewer. The additional
+review fields share the optional schema 1 assistant sidecar.
+[Phase 3 commands and field policy](OFFLINE_INTELLIGENCE_PHASE_THREE.md)
+
 ## Reviewed supplemental excerpts, 2026-11-22
 
 [IMPLEMENTED] DataFactory repair ZIP schema 3 binds each field decision to a stable place

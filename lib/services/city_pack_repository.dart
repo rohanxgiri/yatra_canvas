@@ -173,6 +173,18 @@ class CityPackRepository {
     return db;
   }
 
+  Future<Set<String>> cityPlaceCategories(String cityId) async {
+    final db = await database(cityId);
+    final rows = await db.rawQuery(
+      'SELECT DISTINCT runtime_category FROM places',
+    );
+    return {
+      for (final row in rows)
+        if (row['runtime_category'] case final String category)
+          category == 'cafe' ? 'cafes' : category,
+    };
+  }
+
   Future<List<Map<String, dynamic>>> getCityPlaces(
     String cityId, {
     String? category,

@@ -47,6 +47,27 @@ class OfflineTravelAssistant {
     PlaceCategory.nature: ['nature', 'parks', 'gardens'],
     PlaceCategory.tourism: ['sightseeing', 'attractions'],
   };
+  static const _sightseeing = [
+    PlaceCategory.heritage,
+    PlaceCategory.religious,
+    PlaceCategory.nature,
+    PlaceCategory.tourism,
+  ];
+  static const _placeFields = {
+    'historical_significance': 'history',
+    'cultural_significance': 'cultural significance',
+    'detailed_description': 'more details',
+    'accessibility': 'accessibility',
+    'facilities': 'facilities',
+    'why_visit': 'visit highlights',
+    'family_guidance': 'family guidance',
+    'visitor_guidance': 'visitor guidance',
+  };
+  static const _editorialLabels = {
+    'why_visit': 'Reviewed visit highlight',
+    'family_guidance': 'Reviewed family guidance',
+    'visitor_guidance': 'Reviewed visitor guidance',
+  };
 
   static final _timeSensitive = RegExp(
     r'\b(today|tomorrow|tonight|now|current|currently|live|weather|temperature|'
@@ -68,6 +89,7 @@ class OfflineTravelAssistant {
   static final _interestQuestion = RegExp(
     r'^(?:(?:which|what) (?:places|attractions) (?:are best|are good|'
     r'are suitable|are recommended|are there|do you recommend) for |'
+    r'(?:which|what) (?:places|attractions) suit |'
     r'(?:suggest|recommend|show me) (?:places |attractions )?(?:for )?|'
     r'(?:places|attractions) for )(.+)$',
   );
@@ -76,10 +98,20 @@ class OfflineTravelAssistant {
       r'^(?:what is the history of|tell me the history of|'
       r'what is the historical significance of) (.+)$',
     ),
-    'why_visit': RegExp(
-      r'^(?:why should i visit|why visit|what can i see at|'
-      r'what can i expect to see at) (.+)$',
+    'cultural_significance': RegExp(
+      r'^what is the cultural significance of (.+)$',
     ),
+    'detailed_description': RegExp(
+      r'^(?:what verified details are recorded for|tell me more about) (.+)$',
+    ),
+    'why_visit': RegExp(
+      r'^(?:(?:why should i visit|why visit|what can i see at|'
+      r'what can i expect to see at) (.+)|why should i add (.+?) to my itinerary)$',
+    ),
+    'family_guidance': RegExp(
+      r'^(?:family guidance for (.+)|is (.+?) suitable for families)$',
+    ),
+    'visitor_guidance': RegExp(r'^what should i know before visiting (.+)$'),
     'facilities': RegExp(
       r'^(?:what facilities are there at|facilities at) (.+)$',
     ),
@@ -89,9 +121,10 @@ class OfflineTravelAssistant {
   };
   static const _contextDetails = {
     'what is the history here': 'historical_significance',
-    'why is this place famous': 'historical_significance',
+    'why is this place famous': 'fame',
     'is it worth visiting': 'why_visit',
     'what can i expect to see': 'why_visit',
+    'why should i add this place to my itinerary': 'why_visit',
     'what facilities are here': 'facilities',
     'is it wheelchair accessible': 'accessibility',
     'is this place wheelchair accessible': 'accessibility',
@@ -110,7 +143,31 @@ class OfflineTravelAssistant {
     final city = await packs.city(cityId);
     if (city == null) return _unavailable;
     final cityName = city['name'] as String;
-    if (_timeSensitive.hasMatch(text)) return _dynamic;
+    final cityTerm = _normalize(cityName);
+    final similarToFocusedPlace = const {
+      'what other similar places are available',
+      'what other places are like this',
+    }.contains(text);
+    if ({
+      'what types of attractions are available',
+      'what types of attractions are available here',
+      'what types of attractions are available in $cityTerm',
+      'what kinds of places can i explore',
+    }.contains(text)) {
+      final available = await packs.cityPlaceCategories(cityId);
+      final labels = PlaceCategory.values
+          .where((item) => available.contains(item.apiValue))
+          .map((item) => item.label)
+          .join(', ');
+      return labels.isEmpty
+          ? _unavailable
+          : OfflineTravelAnswer(
+              'Categories in the $cityName city pack\n$labels',
+            );
+    }
+    if (!similarToFocusedPlace && _timeSensitive.hasMatch(text)) {
+      return _dynamic;
+    }
     final day = RegExp(
       r'^(?:what (?:can i visit|is planned|have i planned) on |summarize )day '
       r'(\d{1,2}|one|two|three|four|five|six|seven)$',
@@ -152,7 +209,34 @@ class OfflineTravelAssistant {
       );
     }
 
-    final cityTerm = _normalize(cityName);
+    final missingFor = RegExp(
+      r'^what information is missing(?: (?:about|for) (.+))?$',
+    ).firstMatch(text);
+    if (missingFor != null) {
+      final name = missingFor.group(1);
+      final place = name == null || const {'this place', 'it'}.contains(name)
+          ? (placeId == null
+                ? null
+                : await packs.getPlace(
+                    cityId,
+                    placeId,
+                    includeRuntimeEnrichment: false,
+                  ))
+          : await _findPlace(cityId, cityTerm, name);
+      if (place == null) return _unavailable;
+      final missing = <String>[
+        if ((await _explain(cityId, place)).source == null) 'description',
+        for (final field in _placeFields.entries)
+          if (await _reviewedField(cityId, place, field.key) == null)
+            field.value,
+      ];
+      return OfflineTravelAnswer(
+        missing.isEmpty
+            ? 'This city pack has reviewed information for all supported place details.'
+            : 'Reviewed details missing for ${place['name']}\n'
+                  '${missing.map((label) => '• $label').join('\n')}',
+      );
+    }
     final contextField = _contextDetails[text];
     if (contextField != null && placeId != null) {
       final place = await packs.getPlace(
@@ -191,19 +275,27 @@ class OfflineTravelAssistant {
       'why should i visit $cityTerm',
       'why visit $cityTerm',
       'what can i visit in $cityTerm',
+      'what can i explore in $cityTerm',
+      'what can i explore here',
+      'what is $cityTerm famous for',
+      'what is this city famous for',
+      'what are the major attractions in $cityTerm',
+      'what are its major attractions',
+      'what are the major attractions',
       'what can i see at $cityTerm',
       'what can i visit here',
       'what can i visit',
-      'what can i visit on a short trip',
       'what are the top attractions',
     };
     if (overview.contains(text)) {
-      return _suggest(cityId, cityName, const [
-        PlaceCategory.heritage,
-        PlaceCategory.religious,
-        PlaceCategory.nature,
-        PlaceCategory.tourism,
-      ]);
+      return _suggest(cityId, cityName, _sightseeing);
+    }
+    if (const {
+      'what can i visit on a short trip',
+      'what can i do on a short visit',
+      'what can i see on a short visit',
+    }.contains(text)) {
+      return _suggest(cityId, cityName, _sightseeing, maxVisitMinutes: 60);
     }
     if (RegExp(r'^which (?:attractions|places) match my interests$')
         .hasMatch(text)) {
@@ -225,9 +317,13 @@ class OfflineTravelAssistant {
 
     final interestText = _interestQuestion.firstMatch(text)?.group(1);
     if (interestText != null) {
+      final interest = interestText.replaceFirst(
+        RegExp(r' (?:lovers|fans)$'),
+        '',
+      );
       final categories = [
         for (final entry in _interests.entries)
-          if (entry.value.contains(interestText)) entry.key,
+          if (entry.value.contains(interest)) entry.key,
       ];
       return categories.isEmpty
           ? _unavailable
@@ -251,8 +347,14 @@ class OfflineTravelAssistant {
     final similar = RegExp(
       r'^(?:which )?(?:places|attractions)(?: are)? similar to (.+)$',
     ).firstMatch(text)?.group(1);
-    if (similar != null) {
-      final place = await _findPlace(cityId, cityTerm, similar);
+    if (similar != null || (similarToFocusedPlace && placeId != null)) {
+      final place = similar != null
+          ? await _findPlace(cityId, cityTerm, similar)
+          : await packs.getPlace(
+              cityId,
+              placeId!,
+              includeRuntimeEnrichment: false,
+            );
       if (place == null) return _unavailable;
       final category = PlaceCategory.values
           .where((item) => item.apiValue == place['category'])
@@ -269,17 +371,20 @@ class OfflineTravelAssistant {
     final special = RegExp(r'^what makes (.+) special$')
         .firstMatch(text)
         ?.group(1);
+    final famous = RegExp(r'^why is (.+) famous$').firstMatch(text)?.group(1);
     final place = placeId != null && _followUp.hasMatch(text)
         ? await packs.getPlace(cityId, placeId, includeRuntimeEnrichment: false)
         : await _findPlace(
             cityId,
             cityTerm,
             special ??
+                famous ??
                 text
                     .replaceFirst(_explanation, '')
                     .replaceFirst(RegExp(r' famous(?: for)?$'), ''),
           );
     if (place == null) return _unavailable;
+    if (famous != null) return _explainField(cityId, place, 'fame');
     return _explain(cityId, place);
   }
 
@@ -293,21 +398,31 @@ class OfflineTravelAssistant {
         : name;
     final key = stripCity(term);
     if (key.isEmpty) return null;
-    final candidates = await packs.getCityPlaces(
-      cityId,
-      query: key,
-      limit: 20,
-      includeRuntimeEnrichment: false,
-    );
-    final matching = candidates.where(
-      (place) => [
-        place['name'],
-        place['name_en'],
-        place['name_hi'],
-        ...place['aliases'] as List,
-      ].whereType<String>().any((name) => stripCity(_normalize(name)) == key),
-    );
-    return matching.length == 1 ? matching.single : null;
+    const pageSize = 20;
+    Map<String, dynamic>? match;
+    for (var offset = 0; offset < 100; offset += pageSize) {
+      final candidates = await packs.getCityPlaces(
+        cityId,
+        query: key,
+        limit: pageSize,
+        offset: offset,
+        includeRuntimeEnrichment: false,
+      );
+      for (final candidate in candidates) {
+        final names = [
+          candidate['name'],
+          candidate['name_en'],
+          candidate['name_hi'],
+          ...candidate['aliases'] as List,
+        ].whereType<String>();
+        if (names.any((name) => stripCity(_normalize(name)) == key)) {
+          if (match != null) return null;
+          match = candidate;
+        }
+      }
+      if (candidates.length < pageSize) return match;
+    }
+    return null;
   }
 
   Future<OfflineTravelAnswer> _suggest(
@@ -315,22 +430,41 @@ class OfflineTravelAssistant {
     String cityName,
     List<PlaceCategory> categories, {
     Set<String> excludeIds = const {},
+    int? maxVisitMinutes,
   }) async {
     final places = await packs.getCityPlaces(
       cityId,
       categories: categories.map((category) => category.apiValue).toList(),
-      limit: excludeIds.isEmpty ? 5 : 20,
+      limit: maxVisitMinutes != null ? 35 : 20,
       includeRuntimeEnrichment: false,
     );
+    final names = <String>{};
     final suggestions = places
-        .where((place) => !excludeIds.contains(place['id']))
-        .take(5);
+        .where((place) {
+          final minutes = place['recommended_visit_minutes'];
+          return !excludeIds.contains(place['id']) &&
+              (maxVisitMinutes == null ||
+                  (minutes is int &&
+                      minutes > 0 &&
+                      minutes <= maxVisitMinutes &&
+                      !const {
+                        'station',
+                        'airport',
+                        'aerodrome',
+                      }.contains(place['subcategory']) &&
+                      !_normalize(place['name'] as String)
+                          .contains('airport')));
+        })
+        .where((place) => names.add(_normalize(place['name'] as String)))
+        .take(5)
+        .toList();
     if (suggestions.isEmpty) return _unavailable;
     return OfflineTravelAnswer(
       [
         'From the $cityName city pack',
         for (final place in suggestions)
-          '• ${place['name']} (${_category(place)})',
+          '• ${place['name']} (${_category(place)})'
+              '${maxVisitMinutes == null ? '' : " · about ${place['recommended_visit_minutes']} min on site"}',
       ].join('\n'),
     );
   }
@@ -340,22 +474,32 @@ class OfflineTravelAssistant {
     Map<String, dynamic> place,
     String field,
   ) async {
+    final answer = await _reviewedField(
+      cityId,
+      place,
+      field == 'fame' ? 'historical_significance' : field,
+    );
+    if (answer != null) return answer;
+    if (field == 'why_visit' || field == 'fame') return _explain(cityId, place);
+    return _unavailable;
+  }
+
+  Future<OfflineTravelAnswer?> _reviewedField(
+    String cityId,
+    Map<String, dynamic> place,
+    String field,
+  ) async {
     final entry = await packs.assistantDetail(
       cityId,
       place['id'] as String,
       field,
     );
-    final kind = field == 'why_visit' ? 'editorial_excerpt' : 'factual_excerpt';
+    final label = _editorialLabels[field];
+    final kind = label == null ? 'factual_excerpt' : 'editorial_excerpt';
     if (entry is Map && entry['kind'] == kind && entry['value'] is String) {
-      final answer = _citedAnswer(
-        entry,
-        entry['value'] as String,
-        label: kind == 'editorial_excerpt' ? 'Reviewed visit highlight' : null,
-      );
-      if (answer != null) return answer;
+      return _citedAnswer(entry, entry['value'] as String, label: label);
     }
-    if (field == 'why_visit') return _explain(cityId, place);
-    return _unavailable;
+    return null;
   }
 
   Future<OfflineTravelAnswer> _explain(

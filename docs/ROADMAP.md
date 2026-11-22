@@ -1,5 +1,14 @@
 # YatraCanvas roadmap
 
+## Offline intelligence phase three, 2026-11-22
+
+[IMPLEMENTED] Per-field eligibility reporting, revision-bound Wikidata replay,
+provenance-only review, and additional deterministic pack questions. [PARTIAL]
+Four existing descriptions have exact current source matches awaiting curator
+review across the three audited cities. [PLANNED] Curate sufficiently diverse
+approved records, evaluate real held-out cities, and test an optional native
+Android runtime. [Phase 3 results](OFFLINE_INTELLIGENCE_PHASE_THREE.md)
+
 ## Offline intelligence phase two, 2026-11-22
 
 [IMPLEMENTED] Batch checkpoints, multi-field review, approved excerpt projection,

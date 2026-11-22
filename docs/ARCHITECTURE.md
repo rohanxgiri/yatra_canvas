@@ -1,5 +1,14 @@
 # YatraCanvas architecture
 
+## Offline intelligence phase three, 2026-11-22
+
+[IMPLEMENTED] DataFactory explains eligibility at canonical release, place, and
+field levels. An opt-in capture command supplies revision-bound Wikidata
+evidence. CityPack Lab imports coverage and routes curator decisions through
+the existing immutable repair flow. Discover uses local pack categories,
+estimated visit durations and reviewed fields to answer more trip questions.
+[Workflow and verification](OFFLINE_INTELLIGENCE_PHASE_THREE.md)
+
 ## Offline intelligence phase two, 2026-11-22
 
 [IMPLEMENTED] Evidence batches checkpoint proposals against canonical release
