@@ -1,5 +1,14 @@
 # YatraCanvas architecture
 
+## Offline intelligence phase five, 2026-11-22
+
+[IMPLEMENTED] Phase 5 inspects pending drafts by replaying source receipts.
+Lab displays readiness separately from the curator decision. The local
+activation tool verifies the signed statement against an operator-managed
+OpenSSH allowlist and stages the approved repair in an isolated release root.
+The application continues to use installed CityPacks and deterministic answers.
+[Phase 5 activation and Android results](OFFLINE_INTELLIGENCE_PHASE_FIVE.md)
+
 ## Offline intelligence phase four, 2026-11-22
 
 [IMPLEMENTED] DataFactory binds evidence collection jobs to canonical releases,

@@ -356,8 +356,40 @@ class OfflineTravelAssistant {
     }.contains(text)) {
       return _suggest(cityId, cityName, _sightseeing, maxVisitMinutes: 60);
     }
-    if (RegExp(r'^which (?:attractions|places) match my interests$')
-        .hasMatch(text)) {
+    final recommendation = RegExp(r'^why (?:was|is) (.+?) recommended$')
+        .firstMatch(text)
+        ?.group(1);
+    if (recommendation != null) {
+      final focused = const {
+        'this place',
+        'this attraction',
+        'it',
+      }.contains(recommendation);
+      final place = focused
+          ? (placeId == null
+                ? null
+                : await packs.getPlace(
+                    cityId,
+                    placeId,
+                    includeRuntimeEnrichment: false,
+                  ))
+          : await _findPlace(cityId, cityTerm, recommendation);
+      if (place == null) return _unavailable;
+      final interest = await _reviewedField(cityId, place, 'tourist_interests');
+      if (interest != null) return interest;
+      final category = _category(place);
+      final matches = preferences.any(
+        (item) => item.apiValue == place['category'],
+      );
+      return OfflineTravelAnswer(
+        '${place['name']} is listed under $category in this city pack. '
+        '${matches ? 'That category matches one of your selected interests.' : 'The original recommendation reason isn’t recorded offline.'}',
+      );
+    }
+    final interestMatch = RegExp(
+      r'^which (?:attractions|places) match my interests( (?:on|for) a short (?:trip|visit))?$',
+    ).firstMatch(text);
+    if (interestMatch != null) {
       return preferences.isEmpty
           ? const OfflineTravelAnswer(
               'Tell me an interest, such as history, nature, or shopping.',
@@ -366,6 +398,7 @@ class OfflineTravelAssistant {
               cityId,
               cityName,
               preferences.toList(),
+              maxVisitMinutes: interestMatch.group(1) == null ? null : 60,
               excludeIds: {
                 if (itinerary != null)
                   for (final stop in itinerary.places)

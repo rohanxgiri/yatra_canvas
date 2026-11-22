@@ -1,5 +1,14 @@
 # Data model
 
+## Signed candidate release receipts, 2026-11-22
+
+[IMPLEMENTED] A local signed statement binds the exact decisions and timestamps
+to draft IDs, review plan and canonical release fingerprint. Candidate receipts
+record the authenticated curator principal and signature and allowlist digests.
+The candidate retains the earlier canonical base and projects through the
+existing versioned repair and checksummed app-pack contracts.
+[Phase 5 candidate workflow](OFFLINE_INTELLIGENCE_PHASE_FIVE.md)
+
 ## Evidence collection and saved review decisions, 2026-11-22
 
 [IMPLEMENTED] Collection manifests bind ordered Wikidata item IDs and job scope

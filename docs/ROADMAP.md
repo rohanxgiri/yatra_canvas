@@ -1,5 +1,14 @@
 # YatraCanvas roadmap
 
+## Offline intelligence phase five, 2026-11-22
+
+[IMPLEMENTED] Replay-based preflight, signed isolated release candidates,
+archived-prose rights review, corroborated source identity, and a verified
+Android test APK. [PARTIAL] Real approval, certified publication and a first
+eligible corpus require curator decisions. [PLANNED] Complete phone acceptance
+and obtain broad held-out evidence before testing an Android student runtime.
+[Phase 5 results](OFFLINE_INTELLIGENCE_PHASE_FIVE.md)
+
 ## Offline intelligence phase four, 2026-11-22
 
 [IMPLEMENTED] Bounded evidence collection, historical listing recovery, saved

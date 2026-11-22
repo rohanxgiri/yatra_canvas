@@ -1,5 +1,15 @@
 # APIs and data sources
 
+## Canonical source identity corroboration, 2026-11-22
+
+[IMPLEMENTED] DataFactory replay accepts a linked OpenStreetMap node, way or
+relation ID as corroboration when names differ. It requires the existing
+canonical source record, an unambiguous corresponding Wikidata property,
+and coordinates within 100 m. It retains the identity basis in diagnostics.
+[Node ID](https://www.wikidata.org/wiki/Property:P11693) ·
+[Way ID](https://www.wikidata.org/wiki/Property:P10689) ·
+[Relation ID](https://www.wikidata.org/wiki/Property:P402)
+
 ## Archived listing evidence, 2026-11-22
 
 [IMPLEMENTED] DataFactory can explicitly request a Wikivoyage revision at or

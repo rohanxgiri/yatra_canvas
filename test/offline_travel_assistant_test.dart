@@ -307,6 +307,10 @@ void main() {
           'Why was ${fixture.place} added to my itinerary?',
           ['Open a generated itinerary'],
         ),
+        (
+          'Why was ${fixture.place} recommended?',
+          [fixture.place, 'listed under', 'reason isn’t recorded offline'],
+        ),
         (fixture.ambiguous, [unavailable]),
         ('Tell me about Saturn Palace', [unavailable]),
         ('What are the ticket prices for ${fixture.place}?', [live]),
@@ -329,11 +333,11 @@ void main() {
         if (index == 0) {
           // ignore: avoid_print
           print(
-            'PHASE4_COLD_MS ${fixture.city} ${clock.elapsedMicroseconds / 1000}',
+            'PHASE5_COLD_MS ${fixture.city} ${clock.elapsedMicroseconds / 1000}',
           );
           // ignore: avoid_print
           print(
-            'PHASE4_SQLITE_MS ${fixture.city} '
+            'PHASE5_SQLITE_MS ${fixture.city} '
             'install=${packs.timings['install:${fixture.city}']} '
             'open=${packs.timings['open:${fixture.city}']}',
           );
@@ -349,15 +353,43 @@ void main() {
       }
       // ignore: avoid_print
       print(
-        'PHASE4_WARM_MS ${fixture.city} ${clock.elapsedMicroseconds / 30000}',
+        'PHASE5_WARM_MS ${fixture.city} ${clock.elapsedMicroseconds / 30000}',
       );
       // ignore: avoid_print
       print(
-        'PHASE4_RSS_DELTA_BYTES ${fixture.city} '
+        'PHASE5_RSS_DELTA_BYTES ${fixture.city} '
         '${ProcessInfo.currentRss - initialRss}',
       );
     });
   }
+
+  test('short interest recommendations skip selected places', () async {
+    const itinerary = OptimizedRoute(
+      tripId: 'fixture',
+      places: [
+        OptimizedRoutePlace(
+          placeId: 'yc_in_rj_udaipur_ambrai_ghat',
+          name: 'Ambrai Ghat',
+          dayNumber: 1,
+          visitOrder: 1,
+          distanceFromPrevious: 0,
+          travelTimeMinutes: 0,
+        ),
+      ],
+      totalDistance: 0,
+      totalTravelTimeMinutes: 0,
+      totalDays: 1,
+    );
+    final answer = await assistant.answer(
+      cityId: 'udaipur',
+      question: 'Which places match my interests for a short trip?',
+      preferences: {PlaceCategory.nature},
+      itinerary: itinerary,
+    );
+    expect(answer.text, contains('(Nature)'));
+    expect(answer.text, contains('min on site'));
+    expect(answer.text, isNot(contains('Ambrai Ghat')));
+  });
 
   test('summarizes a planner day from the supplied itinerary', () async {
     const itinerary = OptimizedRoute(

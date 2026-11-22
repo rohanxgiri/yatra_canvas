@@ -1,5 +1,15 @@
 # Architectural decisions
 
+## ADR-036, Signed curator activation for isolated release candidates
+
+- **Status:** [IMPLEMENTED] for preflight, signature verification and isolated
+  fixture staging. Activation of real packs is [PARTIAL] pending decisions.
+- **Decision:** Keep contributor labels in the Lab as local review metadata.
+  Authorized activation requires an independently maintained trust list and
+  a signature over the exact review statement. Keep archived share-alike
+  matches in rights review and outside the training corpus.
+- **Evidence:** [Phase 5 verification](OFFLINE_INTELLIGENCE_PHASE_FIVE.md).
+
 ## ADR-035, Resumable evidence jobs and source-supported coverage
 
 - **Status:** [IMPLEMENTED] for bounded collection, revision audit and review
