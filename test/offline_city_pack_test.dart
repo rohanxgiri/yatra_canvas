@@ -14,6 +14,8 @@ import 'package:crypto/crypto.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:yatra_canvas/data/popular_destinations.dart';
 import 'package:yatra_canvas/services/city_pack_repository.dart';
+import 'package:yatra_canvas/services/backend_client.dart';
+import 'package:yatra_canvas/services/city_service.dart';
 import 'package:yatra_canvas/services/local_first_client.dart';
 import 'package:yatra_canvas/services/location_service.dart';
 import 'package:yatra_canvas/models/city.dart';
@@ -39,6 +41,20 @@ class FileAssets extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) async =>
       ByteData.sublistView(await File(key).readAsBytes());
+}
+
+class OffsetDatabaseAssets extends FileAssets {
+  int copies = 0;
+
+  @override
+  Future<ByteData> load(String key) async {
+    final data = await super.load(key);
+    if (!key.endsWith('/city_pack.sqlite')) return data;
+    copies++;
+    final bytes = Uint8List.sublistView(data);
+    final padded = Uint8List(bytes.length + 7)..setAll(3, bytes);
+    return ByteData.sublistView(padded, 3, 3 + bytes.length);
+  }
 }
 
 class ChangedManifestAssets extends FileAssets {
@@ -219,6 +235,43 @@ void main() {
       },
     );
   }
+
+  test(
+    'prepared city stays available during an outage and live search recovers',
+    () async {
+      var online = false;
+      var requests = 0;
+      final transport = LocalFirstClient(
+        packs: packs,
+        trips: trips,
+        allowEnrichment: false,
+        network: BackendClient(
+          retryDelay: Duration.zero,
+          network: MockClient((request) async {
+            requests++;
+            expect(request.url.queryParameters['query'], 'Agra');
+            if (!online) throw http.ClientException('Offline fixture');
+            return http.Response('[]', 200);
+          }),
+        ),
+      );
+      addTearDown(transport.close);
+      final cities = CityService(
+        client: transport,
+        baseUrl: 'https://example.test',
+      );
+      await expectLater(
+        cities.searchCities('Agra'),
+        throwsA(isA<CityServiceException>()),
+      );
+      expect(requests, 2);
+      expect((await cities.searchCities('Jaipur')).single.name, 'Jaipur');
+      expect(requests, 2);
+      online = true;
+      expect(await cities.searchCities('Agra'), isEmpty);
+      expect(requests, 3);
+    },
+  );
 
   test(
     'reviewed museum hours distinguish closed days from unknown hours',
@@ -981,6 +1034,41 @@ void main() {
     );
     await damaged.close();
   });
+
+  test(
+    'a partial install recovers and restart reuses the verified SQLite file',
+    () async {
+      final initial = await packs.database('jaipur');
+      final path = initial.path;
+      await packs.close();
+      await File(path).delete();
+      await File('$path.tmp').writeAsBytes([1, 2, 3]);
+
+      final bundle = OffsetDatabaseAssets();
+      final recovered = CityPackRepository(
+        bundle: bundle,
+        factory: databaseFactoryFfi,
+        directory: directory.path,
+      );
+      expect((await recovered.database('jaipur')).path, path);
+      expect(bundle.copies, 1);
+      expect(await File('$path.tmp').exists(), false);
+      await recovered.close();
+
+      final restarted = CityPackRepository(
+        bundle: bundle,
+        factory: databaseFactoryFfi,
+        directory: directory.path,
+      );
+      addTearDown(restarted.close);
+      expect((await restarted.database('jaipur')).path, path);
+      expect(bundle.copies, 1);
+      expect(
+        (await restarted.getCityPlaces('jaipur', limit: 1)).single['id'],
+        isNotEmpty,
+      );
+    },
+  );
 
   test('SQLite pagination exposes every packaged row and canonical aliases offline', () async {
     final client = LocalFirstClient(

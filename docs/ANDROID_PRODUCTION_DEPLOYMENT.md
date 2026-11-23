@@ -95,6 +95,23 @@ Its staging override requires HTTPS and rejects credential-bearing URLs.
 The manual Flutter command overwrites its output; use the script when preserving a previous APK.
 For regular release, the observed output is `build/app/outputs/flutter-apk/app-regular-release.apk`.
 
+[IMPLEMENTED] The Phase 6 internal build enables the offline assistant and the
+Android diagnostics explicitly. Supply `-SkipPubGet` when the workspace already
+has its resolved Flutter dependencies and the build should reuse them. The receipt
+records both test build flags. `-VerifyOnly` checks the package ID and debuggable
+flag on a versioned artifact. Run Android SDK `apksigner verify` for its signature.
+
+```powershell
+.\tools\build_android_release.ps1 -EnableOfflineAssistant -EnableTestDiagnostics
+.\tools\install_android_release.ps1 -ApkPath $apk -VerifyOnly
+python tools/android_acceptance.py --apk $apk --launch --out tmp/android-acceptance.json
+```
+
+The diagnostic export records package, device and aggregate app telemetry when an
+authorized device is connected. Use a new output path for each run. The
+[Phase 6 report](OFFLINE_INTELLIGENCE_PHASE_SIX.md) has the acceptance matrix,
+phone checklist, and artifact fingerprint.
+
 ```powershell
 .\tools\install_android_release.ps1
 .\tools\install_android_release.ps1 -DeviceId YOUR_ADB_DEVICE_ID

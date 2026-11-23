@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'screens/auth/auth_gate.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'models/auth_controller.dart';
+import 'services/android_test_diagnostics.dart';
+import 'services/offline_travel_assistant.dart';
 import 'theme/app_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  androidAcceptanceEvent('app_started assistant=$offlineAssistantEnabled');
   runApp(const YatraCanvasApp());
 }
 

@@ -1,7 +1,10 @@
 [CmdletBinding()]
 param(
     [string]$ApiBaseUrl = 'https://yatra-canvas.onrender.com',
-    [switch]$SkipValidation
+    [switch]$SkipValidation,
+    [switch]$SkipPubGet,
+    [switch]$EnableOfflineAssistant,
+    [switch]$EnableTestDiagnostics
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
@@ -27,7 +30,7 @@ function Invoke-FlutterStep([string[]]$FlutterArguments) {
 Push-Location -LiteralPath $projectRoot
 try {
     if (-not (Test-Path -LiteralPath 'pubspec.yaml')) { throw 'Flutter project root is missing pubspec.yaml.' }
-    Invoke-FlutterStep @('pub', 'get')
+    if (-not $SkipPubGet) { Invoke-FlutterStep @('pub', 'get') }
     if (-not $SkipValidation) {
         Invoke-FlutterStep @('analyze')
         Invoke-FlutterStep @('test')
@@ -44,7 +47,11 @@ try {
         $previousHash = (Get-FileHash -LiteralPath $apkPath -Algorithm SHA256).Hash
     } else { $previousHash = $null }
     $buildStarted = Get-Date
-    Invoke-FlutterStep @('build', 'apk', '--flavor', 'regular', '--release', "--dart-define=API_BASE_URL=$ApiBaseUrl")
+    $buildArgs = @('build', 'apk', '--flavor', 'regular', '--release', "--dart-define=API_BASE_URL=$ApiBaseUrl")
+    if ($SkipPubGet) { $buildArgs += '--no-pub' }
+    if ($EnableOfflineAssistant) { $buildArgs += '--dart-define=ENABLE_OFFLINE_ASSISTANT=true' }
+    if ($EnableTestDiagnostics) { $buildArgs += '--dart-define=ENABLE_ANDROID_TEST_DIAGNOSTICS=true' }
+    Invoke-FlutterStep $buildArgs
     if (-not (Test-Path -LiteralPath $apkPath)) { throw 'Flutter exited without the expected regular release APK.' }
     $apkFile = Get-Item -LiteralPath $apkPath
     $apkHash = (Get-FileHash -LiteralPath $apkPath -Algorithm SHA256).Hash
@@ -56,6 +63,8 @@ try {
         apiBaseUrl = $ApiBaseUrl
         flavor = 'regular'
         applicationId = 'com.yatracanvas.yatra_canvas'
+        offlineAssistantEnabled = [bool]$EnableOfflineAssistant
+        testDiagnosticsEnabled = [bool]$EnableTestDiagnostics
         bytes = $apkFile.Length
         sha256 = $apkHash
         signing = 'development debug key (internal testing only)'

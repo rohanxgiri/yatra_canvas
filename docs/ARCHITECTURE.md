@@ -1,5 +1,16 @@
 # YatraCanvas architecture
 
+## Offline intelligence phase six, 2026-11-22
+
+[IMPLEMENTED] The CityPack repository validates and hashes installed SQLite files
+with streaming reads. The deterministic assistant discards replies when its
+context changes. The offline planner reserves midday travel windows, preserves
+unaffected days during replanning and uses opening hours with verified status.
+Android test builds can emit allowlisted startup, backend and pack events.
+DataFactory and Lab carry official inventory cross-checks on blocked proposals.
+[PARTIAL] Physical acceptance and verified road timings remain open.
+[Phase 6 verification](OFFLINE_INTELLIGENCE_PHASE_SIX.md)
+
 ## Offline intelligence phase five, 2026-11-22
 
 [IMPLEMENTED] Phase 5 inspects pending drafts by replaying source receipts.

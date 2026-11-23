@@ -32,7 +32,9 @@ class LocalItineraryPlanner {
       final ordered =
           stops
               .where(
-                (s) => s['day_number'] == number && s['status'] != 'SKIPPED',
+                (s) =>
+                    s['day_number'] == number &&
+                    !const {'SKIPPED', 'MISSED'}.contains(s['status']),
               )
               .toList()
             ..sort(
@@ -84,7 +86,12 @@ class LocalItineraryPlanner {
     final old = (state['route']?['optimized_places'] as List? ?? [])
         .cast<Map<String, dynamic>>();
     final route = <Map<String, dynamic>>[];
-    final breaks = <Map<String, dynamic>>[];
+    final breaks = <Map<String, dynamic>>[
+      if (affectedDays != null)
+        for (final item in (state['route']?['breaks'] as List? ?? []))
+          if (!affectedDays.contains(item['day_number']))
+            Map<String, dynamic>.from(item as Map),
+    ];
     final conflicts = <String>[
       'Travel uses approximate local coordinate estimates.',
     ];
@@ -169,6 +176,7 @@ class LocalItineraryPlanner {
     }
     for (final selection in candidates) {
       final place = selection['place'] as Map<String, dynamic>;
+      if (!used.add(place['id'])) continue;
       Map<String, dynamic>? best;
       double bestCost = double.infinity;
       for (final day in days) {
@@ -193,10 +201,10 @@ class LocalItineraryPlanner {
         var arrival = cursors[number]! + travel;
         var lunch = false;
         // Same 60-minute midday break as the online planner, when it fits the day.
-        if (cursors[number]! <= 780 &&
+        if (cursors[number]! <= 750 &&
             arrival + duration > 750 &&
             endTimes[number]! >= 810) {
-          arrival = math.max(arrival, 810);
+          arrival = arrival <= 750 ? 810 : 810 + travel;
           lunch = true;
         }
         final date = DateTime.parse(day['date'] as String);
@@ -215,7 +223,7 @@ class LocalItineraryPlanner {
             place['hours_verification'] == 'VERIFIED' &&
             hours.containsKey(names[date.weekday - 1]);
         int? fit;
-        for (final raw in intervals) {
+        for (final raw in verified ? intervals : const []) {
           final open = minute(raw['open'] as String?, 0),
               close = minute(raw['close'] as String?, 1440);
           final proposed = math.max(arrival, open);

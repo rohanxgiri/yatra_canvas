@@ -1,5 +1,15 @@
 # YatraCanvas roadmap
 
+## Offline intelligence phase six, 2026-11-22
+
+[IMPLEMENTED] A signed Android test APK, scoped device diagnostics, CityPack
+restart and recovery coverage, contextual assistant improvements, planner fixes,
+and curator queues with official inventory cross-checks. [PARTIAL] Device
+acceptance, signed real-world data approval and rights clearance remain open.
+[PLANNED] Validate the Android test APK on physical hardware and certify a
+candidate from signed decisions before expanding the training corpus.
+[Phase 6 results](OFFLINE_INTELLIGENCE_PHASE_SIX.md)
+
 ## Offline intelligence phase five, 2026-11-22
 
 [IMPLEMENTED] Replay-based preflight, signed isolated release candidates,

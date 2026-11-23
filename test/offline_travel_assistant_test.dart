@@ -311,6 +311,10 @@ void main() {
           'Why was ${fixture.place} recommended?',
           [fixture.place, 'listed under', 'reason isn’t recorded offline'],
         ),
+        ('What should I visit in ${fixture.cityName}?', [pack]),
+        ('Could you tell me about ${fixture.place}, please?', [fixture.place]),
+        ('What can I cover in half a day?', [pack, 'Up to 180 min on site']),
+        ('What should I carry for a trip?', ['comfortable walking shoes']),
         (fixture.ambiguous, [unavailable]),
         ('Tell me about Saturn Palace', [unavailable]),
         ('What are the ticket prices for ${fixture.place}?', [live]),
@@ -329,15 +333,23 @@ void main() {
         for (final text in expected) {
           expect(answer.text, contains(text), reason: question);
         }
+        if (question == 'What can I cover in half a day?') {
+          final minutes = RegExp(r' · about (\d+) min on site')
+              .allMatches(answer.text)
+              .map((match) => int.parse(match[1]!))
+              .toList();
+          expect(minutes, isNotEmpty);
+          expect(minutes.reduce((a, b) => a + b), lessThanOrEqualTo(180));
+        }
         expect(answer.source, isNull, reason: question);
         if (index == 0) {
           // ignore: avoid_print
           print(
-            'PHASE5_COLD_MS ${fixture.city} ${clock.elapsedMicroseconds / 1000}',
+            'PHASE6_COLD_MS ${fixture.city} ${clock.elapsedMicroseconds / 1000}',
           );
           // ignore: avoid_print
           print(
-            'PHASE5_SQLITE_MS ${fixture.city} '
+            'PHASE6_SQLITE_MS ${fixture.city} '
             'install=${packs.timings['install:${fixture.city}']} '
             'open=${packs.timings['open:${fixture.city}']}',
           );
@@ -353,11 +365,11 @@ void main() {
       }
       // ignore: avoid_print
       print(
-        'PHASE5_WARM_MS ${fixture.city} ${clock.elapsedMicroseconds / 30000}',
+        'PHASE6_WARM_MS ${fixture.city} ${clock.elapsedMicroseconds / 30000}',
       );
       // ignore: avoid_print
       print(
-        'PHASE5_RSS_DELTA_BYTES ${fixture.city} '
+        'PHASE6_RSS_DELTA_BYTES ${fixture.city} '
         '${ProcessInfo.currentRss - initialRss}',
       );
     });
@@ -478,6 +490,38 @@ void main() {
     expect(find.text('Canceled answer'), findsNothing);
     expect(find.textContaining('city pack couldn’t be read'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('changing city invalidates an in-flight assistant reply', (
+    tester,
+  ) async {
+    final delayed = _DelayedAssistant();
+    Widget sheet(String city, String name) => MaterialApp(
+      home: Scaffold(
+        body: OfflineAssistantSheet(
+          cityId: city,
+          cityName: name,
+          assistant: delayed,
+        ),
+      ),
+    );
+    await tester.pumpWidget(sheet('jaipur', 'Jaipur'));
+    await tester.tap(find.text('What can I visit in Jaipur?'));
+    await tester.pump();
+    await tester.pumpWidget(sheet('udaipur', 'Udaipur'));
+    delayed.jobs.first.complete(
+      const OfflineTravelAnswer('Stale Jaipur information'),
+    );
+    await tester.pump();
+    expect(find.text('Stale Jaipur information'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    await tester.tap(find.text('What can I visit in Udaipur?'));
+    await tester.pump();
+    delayed.jobs.last.complete(
+      const OfflineTravelAnswer('Current Udaipur information'),
+    );
+    await tester.pump();
+    expect(find.text('Current Udaipur information'), findsOneWidget);
   });
 
   testWidgets('Discover exposes the assistant only when enabled', (

@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../models/optimized_route.dart';
 import '../../../models/place.dart';
+import '../../../services/android_test_diagnostics.dart';
 import '../../../services/offline_travel_assistant.dart';
 import '../../../theme/app_text_styles.dart';
 
@@ -54,7 +56,7 @@ class OfflineAssistantSheet extends StatefulWidget {
 
 class _OfflineAssistantSheetState extends State<OfflineAssistantSheet> {
   final _question = TextEditingController();
-  late final _assistant = widget.assistant ?? OfflineTravelAssistant();
+  late final _assistant = OfflineTravelAssistant();
   OfflineTravelAnswer? _answer;
   int _request = 0;
   bool _loading = false;
@@ -69,7 +71,7 @@ class _OfflineAssistantSheetState extends State<OfflineAssistantSheet> {
     });
     OfflineTravelAnswer answer;
     try {
-      answer = await _assistant.answer(
+      answer = await (widget.assistant ?? _assistant).answer(
         cityId: widget.cityId,
         placeId: widget.placeId,
         question: question,
@@ -77,6 +79,7 @@ class _OfflineAssistantSheetState extends State<OfflineAssistantSheet> {
         itinerary: widget.itinerary,
       );
     } on Object {
+      androidAcceptanceEvent('assistant_failed');
       answer = const OfflineTravelAnswer(
         'The city pack couldn’t be read. Try opening the assistant again.',
       );
@@ -91,6 +94,22 @@ class _OfflineAssistantSheetState extends State<OfflineAssistantSheet> {
   void _cancel() {
     _request++;
     setState(() => _loading = false);
+  }
+
+  @override
+  void didUpdateWidget(covariant OfflineAssistantSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.cityId == oldWidget.cityId &&
+        widget.placeId == oldWidget.placeId &&
+        widget.itinerary == oldWidget.itinerary &&
+        widget.assistant == oldWidget.assistant &&
+        setEquals(widget.preferences, oldWidget.preferences)) {
+      return;
+    }
+    _request++;
+    _loading = false;
+    _answer = null;
+    _question.clear();
   }
 
   @override

@@ -98,7 +98,7 @@ class OfflineTravelAssistant {
   );
   static final _detailQuestions = <String, RegExp>{
     'historical_significance': RegExp(
-      r'^(?:what is the history of|tell me the history of|'
+      r'^(?:what is the history of|tell me (?:about )?the history of|'
       r'what is the historical significance of) (.+)$',
     ),
     'cultural_significance': RegExp(
@@ -151,7 +151,9 @@ class OfflineTravelAssistant {
     OptimizedRoute? itinerary,
   }) async {
     if (question.length > maxQuestionLength) return _unavailable;
-    final text = _normalize(question);
+    final text = _normalize(question)
+        .replaceFirst(RegExp(r'^(?:please |(?:can|could|would) you )'), '')
+        .replaceFirst(RegExp(r' please$'), '');
     if (text.isEmpty) return _unavailable;
     final city = await packs.city(cityId);
     if (city == null) return _unavailable;
@@ -222,6 +224,8 @@ class OfflineTravelAssistant {
       'what are the highlights of my itinerary',
       'summarize my itinerary',
       'itinerary highlights',
+      'which attractions are already on my itinerary',
+      'what have i already planned',
     }.contains(text)) {
       final stops = _orderedStops(itinerary);
       if (stops.isEmpty) {
@@ -239,7 +243,7 @@ class OfflineTravelAssistant {
       );
     }
     if (RegExp(
-      r'^(?:what should i (?:carry|pack)(?: for (?:my|the|this) trip)?|packing advice)$',
+      r'^(?:what should i (?:carry|pack)(?: for (?:my|the|this|a) trip)?|packing advice)$',
     ).hasMatch(text)) {
       return const OfflineTravelAnswer(
         'For general packing, consider comfortable walking shoes, a reusable '
@@ -334,6 +338,7 @@ class OfflineTravelAssistant {
       'why should i visit $cityTerm',
       'why visit $cityTerm',
       'what can i visit in $cityTerm',
+      'what should i visit in $cityTerm',
       'what can i explore in $cityTerm',
       'what can i explore here',
       'what is $cityTerm famous for',
@@ -348,6 +353,25 @@ class OfflineTravelAssistant {
     };
     if (overview.contains(text)) {
       return _suggest(cityId, cityName, _sightseeing);
+    }
+    if (RegExp(
+          r'^what (?:can|could|should) i (?:cover|see|visit|do) '
+          r'(?:in|with) half (?:a )?day(?: in (.+))?$',
+        ).firstMatch(text)
+        case final halfDay?) {
+      if (halfDay.group(1) != null && halfDay.group(1) != cityTerm) {
+        return _unavailable;
+      }
+      return _suggest(
+        cityId,
+        cityName,
+        preferences.isEmpty ? _sightseeing : preferences.toList(),
+        maxVisitMinutes: 180,
+        totalVisitMinutes: 180,
+        excludeIds: _orderedStops(itinerary)
+            .map((stop) => stop.placeId)
+            .toSet(),
+      );
     }
     if (const {
       'what can i visit on a short trip',
@@ -543,6 +567,7 @@ class OfflineTravelAssistant {
     List<PlaceCategory> categories, {
     Set<String> excludeIds = const {},
     int? maxVisitMinutes,
+    int? totalVisitMinutes,
   }) async {
     final places = await packs.getCityPlaces(
       cityId,
@@ -551,6 +576,7 @@ class OfflineTravelAssistant {
       includeRuntimeEnrichment: false,
     );
     final names = <String>{};
+    var remainingOnSite = totalVisitMinutes;
     final suggestions = places
         .where((place) {
           final minutes = place['recommended_visit_minutes'];
@@ -567,13 +593,26 @@ class OfflineTravelAssistant {
                       !_normalize(place['name'] as String)
                           .contains('airport')));
         })
-        .where((place) => names.add(_normalize(place['name'] as String)))
+        .where((place) {
+          final minutes = place['recommended_visit_minutes'];
+          final remaining = remainingOnSite;
+          if (remaining != null && (minutes is! int || minutes > remaining)) {
+            return false;
+          }
+          if (!names.add(_normalize(place['name'] as String))) return false;
+          if (remaining != null && minutes is int) {
+            remainingOnSite = remaining - minutes;
+          }
+          return true;
+        })
         .take(5)
         .toList();
     if (suggestions.isEmpty) return _unavailable;
     return OfflineTravelAnswer(
       [
         'From the $cityName city pack',
+        if (totalVisitMinutes != null)
+          'Up to $totalVisitMinutes min on site. Use the planner to check travel and opening hours.',
         for (final place in suggestions)
           '• ${place['name']} (${_category(place)})'
               '${maxVisitMinutes == null ? '' : " · about ${place['recommended_visit_minutes']} min on site"}',

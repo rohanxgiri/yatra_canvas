@@ -1,6 +1,8 @@
 import 'package:http/http.dart' as http;
 import 'package:http/retry.dart';
 
+import 'android_test_diagnostics.dart';
+
 /// One bounded retry for safe reads. Writes always use the original transport
 /// once, preserving request identity and the caller's existing timeout budget.
 class BackendClient extends http.BaseClient {
@@ -30,10 +32,13 @@ class BackendClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     try {
-      return await (request.method == 'GET'
+      final response = await (request.method == 'GET'
           ? _reads.send(request)
           : _network.send(request));
+      androidAcceptanceEvent('backend_response ${response.statusCode}');
+      return response;
     } on http.ClientException {
+      androidAcceptanceEvent('backend_unreachable');
       throw http.ClientException(
         'Could not reach YatraCanvas. Check your connection and retry. The server may be starting.',
         request.url,

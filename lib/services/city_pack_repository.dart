@@ -8,6 +8,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'android_test_diagnostics.dart';
+
 /// Immutable packaged places. Runtime enrichment and trips use separate databases.
 class CityPackRepository {
   CityPackRepository({
@@ -80,6 +82,7 @@ class CityPackRepository {
       cityId,
       () => _install(cityId).catchError((Object error) {
         _databases.remove(cityId);
+        androidAcceptanceEvent('city_pack_failed');
         throw error;
       }),
     );
@@ -104,6 +107,9 @@ class CityPackRepository {
       throw const FormatException('Invalid database digest');
     }
     final checksums = Map<String, dynamic>.from(manifest['checksums'] as Map);
+    if (checksums['city_pack.sqlite'] != digest) {
+      throw const FormatException('Invalid city database inventory');
+    }
     final revision = sha256
         .convert(utf8.encode(jsonEncode(manifest)))
         .toString();
@@ -112,8 +118,10 @@ class CityPackRepository {
     );
     await root.create(recursive: true);
     final file = File('${root.path}/$revision.sqlite');
-    if (!await file.exists() ||
-        sha256.convert(await file.readAsBytes()).toString() != digest) {
+    final cached =
+        await file.exists() &&
+        (await sha256.bind(file.openRead()).first).toString() == digest;
+    if (!cached) {
       // Validate every declared bundled artifact before making the database visible.
       List<int>? databaseBytes;
       for (final entry in checksums.entries) {
@@ -122,14 +130,15 @@ class CityPackRepository {
             entry.key.startsWith('/')) {
           throw const FormatException('Invalid city pack path');
         }
-        final bytes = (await bundle.load('$prefix/${entry.key}')).buffer
-            .asUint8List();
+        final bytes = Uint8List.sublistView(
+          await bundle.load('$prefix/${entry.key}'),
+        );
         if (sha256.convert(bytes).toString() != entry.value) {
           throw FormatException('City pack checksum failed: ${entry.key}');
         }
         if (entry.key == 'city_pack.sqlite') databaseBytes = bytes;
       }
-      if (databaseBytes == null || checksums['city_pack.sqlite'] != digest) {
+      if (databaseBytes == null) {
         throw const FormatException('Missing city database');
       }
       final temporary = File('${file.path}.tmp');
@@ -157,12 +166,25 @@ class CityPackRepository {
     }
     _manifests[cityId] = manifest;
     timings['open:$cityId'] = watch.elapsedMicroseconds / 1000;
-    for (final entity in root.listSync()) {
+    await for (final entity in root.list()) {
       if (entity is File &&
           entity.absolute.uri != file.absolute.uri &&
           entity.path.endsWith('.sqlite')) {
-        await entity.delete();
+        try {
+          await entity.delete();
+        } on FileSystemException {
+          // A previous revision can still be open. It is safe to retry cleanup
+          // after the next successful opening.
+        }
       }
+    }
+    final version = manifest['pack_version']?.toString();
+    if (version != null &&
+        RegExp(r'^[a-zA-Z0-9_.-]{1,100}$').hasMatch(version)) {
+      androidAcceptanceEvent(
+        'city_pack_open $cityId $version ${timings['install:$cityId']!.round()} '
+        '${timings['open:$cityId']!.round()} ${cached ? 'cached' : 'copied'}',
+      );
     }
     if (kDebugMode) {
       developer.log(

@@ -1,16 +1,39 @@
 [CmdletBinding()]
 param(
     [string]$DeviceId,
-    [string]$ApkPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'build/app/outputs/flutter-apk/app-regular-release.apk')
+    [string]$ApkPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'build/app/outputs/flutter-apk/app-regular-release.apk'),
+    [switch]$VerifyOnly
 )
 $ErrorActionPreference = 'Stop'
 if (-not (Test-Path -LiteralPath $ApkPath -PathType Leaf)) { throw 'Release APK is missing. Run tools/build_android_release.ps1 first.' }
 $ApkPath = (Resolve-Path -LiteralPath $ApkPath).Path
-if ((Split-Path -Leaf $ApkPath) -ne 'app-regular-release.apk') { throw 'Choose app-regular-release.apk, not an admin or debug APK.' }
+$sdkRoots = @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, (Join-Path $env:LOCALAPPDATA 'Android/sdk'))
+$aapt = (Get-Command aapt2 -ErrorAction SilentlyContinue).Source
+if (-not $aapt) {
+    foreach ($root in $sdkRoots) {
+        if (-not $root) { continue }
+        $aapt = Get-ChildItem -LiteralPath (Join-Path $root 'build-tools') -Directory -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending |
+            ForEach-Object { Join-Path $_.FullName 'aapt2.exe' } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
+            Select-Object -First 1
+        if ($aapt) { break }
+    }
+}
+if (-not $aapt) { throw 'Android SDK Build Tools are required to verify the APK package.' }
+$badging = & $aapt dump badging $ApkPath
+if ($LASTEXITCODE -ne 0 -or -not ($badging -match "^package: name='com\.yatracanvas\.yatra_canvas' ") -or
+    ($badging -match '^application-debuggable')) {
+    throw 'Choose a regular, non-debuggable YatraCanvas release APK.'
+}
+if ($VerifyOnly) {
+    Write-Host 'Verified regular YatraCanvas release package.'
+    return
+}
 $adbCommand = Get-Command adb -ErrorAction SilentlyContinue
 $adbPath = if ($adbCommand) { $adbCommand.Source } else { $null }
 if (-not $adbPath) {
-    foreach ($sdkRoot in @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, (Join-Path $env:LOCALAPPDATA 'Android/sdk'))) {
+    foreach ($sdkRoot in $sdkRoots) {
         if ($sdkRoot) {
             $candidate = Join-Path $sdkRoot 'platform-tools/adb.exe'
             if (Test-Path -LiteralPath $candidate) { $adbPath = $candidate; break }
