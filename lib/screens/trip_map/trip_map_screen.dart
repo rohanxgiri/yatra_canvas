@@ -4,6 +4,7 @@ import 'dart:developer' as developer;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -16,6 +17,10 @@ import '../../models/trip_day.dart';
 import '../../models/trip_draft.dart';
 import '../../models/trip_start_location.dart';
 import '../../services/route_geometry_service.dart';
+import '../../services/android_test_diagnostics.dart';
+import '../../services/device_location_service.dart';
+import '../../services/internet_connectivity.dart';
+import '../../services/offline_map_repository.dart';
 import '../../services/route_optimization_service.dart';
 import '../../services/saved_place_service.dart';
 import '../../services/smart_replanning_service.dart';
@@ -25,6 +30,7 @@ import '../../theme/app_text_styles.dart';
 import '../../theme/yc_motion.dart';
 import '../../widgets/poi_bottom_sheet.dart';
 import '../home/widgets/yatra_refractive_glass.dart';
+import '../account/offline_data_screen.dart';
 
 class TripMapScreen extends StatefulWidget {
   const TripMapScreen({
@@ -35,6 +41,7 @@ class TripMapScreen extends StatefulWidget {
     this.initialRouteGeometry,
     this.initialDurationDays,
     this.initialTripDays,
+    this.cityId,
     this.tripService,
     this.savedPlaceService,
     this.routeOptimizationService,
@@ -51,6 +58,7 @@ class TripMapScreen extends StatefulWidget {
   final TripRouteGeometry? initialRouteGeometry;
   final int? initialDurationDays;
   final List<TripDay>? initialTripDays;
+  final String? cityId;
   final TripService? tripService;
   final SavedPlaceService? savedPlaceService;
   final RouteOptimizationService? routeOptimizationService;
@@ -77,6 +85,12 @@ class _TripMapScreenState extends State<TripMapScreen> {
   final MapController _mapController = MapController();
   final _tileReset = StreamController<void>.broadcast();
   bool _tileFailureReported = false;
+  bool? _internetAvailable;
+  StreamSubscription<bool>? _internetSubscription;
+  String? _cityId;
+  OfflineStreetMap? _streetMap;
+  DevicePosition? _devicePosition;
+  bool _locating = false;
   final Stopwatch _perfWatch = Stopwatch();
 
   /// Tracks stop IDs with in-flight status-update requests.
@@ -92,18 +106,123 @@ class _TripMapScreenState extends State<TripMapScreen> {
   List<TripDay> _tripDays = [];
   OptimizedRoute? _optimizedRoute;
   TripRouteGeometry? _routeGeometry;
+  final _roadDays = <int, ({DayRouteGeometry day, bool live})>{};
+  final _roadRequests = <int>{};
   int? _selectedDay;
   String? _selectedPlaceId;
   int? _durationDays;
   bool get _offlineMap =>
       widget.tripId.startsWith('offline_') ||
       _routeGeometry?.isOfflineOverview == true;
+  bool get _showLiveTiles =>
+      !_tileFailureReported &&
+      (_offlineMap ? _internetAvailable == true : _internetAvailable != false);
+
+  Future<void> _readRoadCache() async {
+    final geometry = _routeGeometry;
+    if (geometry?.isOfflineOverview != true) return;
+    for (final day in geometry!.days.where((day) => day.points.length >= 2)) {
+      final cached = await _routeGeometryService.cachedRoadDay(day);
+      if (!mounted || geometry != _routeGeometry) return;
+      if (cached != null && !_roadDays.containsKey(day.dayNumber)) {
+        setState(
+          () => _roadDays[day.dayNumber] = (day: cached.day, live: false),
+        );
+        androidAcceptanceEvent('route_cached_road');
+      }
+    }
+    if (mounted && _internetAvailable == true) unawaited(_refreshRoadDay());
+  }
+
+  Future<void> _refreshRoadDay({bool explicit = false}) async {
+    final geometry = _routeGeometry;
+    if (geometry?.isOfflineOverview != true || _internetAvailable == false) {
+      return;
+    }
+    final overview = geometry!.days
+        .where(
+          (day) =>
+              day.points.length >= 2 &&
+              day.points.length <= 30 &&
+              (_selectedDay == null || day.dayNumber == _selectedDay),
+        )
+        .firstOrNull;
+    if (overview == null ||
+        _roadDays[overview.dayNumber]?.live == true ||
+        !_roadRequests.add(overview.dayNumber)) {
+      return;
+    }
+    try {
+      final cached = await _routeGeometryService.cachedRoadDay(overview);
+      if (!mounted || geometry != _routeGeometry) return;
+      final age = DateTime.now().difference(
+        cached?.retrievedAt ?? DateTime.fromMillisecondsSinceEpoch(0),
+      );
+      if (!explicit && cached != null && age < const Duration(hours: 24)) {
+        return;
+      }
+      final road = await _routeGeometryService.fetchRoadDay(overview);
+      if (!mounted || geometry != _routeGeometry) return;
+      setState(() => _roadDays[overview.dayNumber] = (day: road, live: true));
+      androidAcceptanceEvent('route_live_road');
+    } on Object {
+      androidAcceptanceEvent('route_road_unavailable');
+      if (mounted && explicit) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Road routing is unavailable. Your saved route is still visible.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      _roadRequests.remove(overview.dayNumber);
+    }
+  }
+
+  Future<void> _loadStreetMap() async {
+    final cityId = _cityId;
+    if (kIsWeb || cityId == null || !RegExp(r'^[a-z0-9_]+$').hasMatch(cityId)) {
+      return;
+    }
+    OfflineStreetMap? streetMap;
+    try {
+      streetMap = await OfflineMapRepository.shared.load(cityId);
+    } on Object {
+      /* Keep the trip overview. */
+    }
+    if (!mounted || cityId != _cityId) return;
+    setState(() => _streetMap = streetMap);
+    androidAcceptanceEvent(
+      'basemap_${streetMap == null ? 'schematic' : 'offline_streets'}',
+    );
+  }
+
+  Future<void> _locate() async {
+    setState(() => _locating = true);
+    try {
+      final position = await DeviceLocationService().getCurrentPosition();
+      if (!mounted) return;
+      setState(() => _devicePosition = position);
+      _mapController.move(LatLng(position.latitude, position.longitude), 15);
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Current location is unavailable.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
 
   void _onTileFailure() {
     if (!mounted || _tileFailureReported) return;
     _tileFailureReported = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text(
@@ -113,7 +232,7 @@ class _TripMapScreenState extends State<TripMapScreen> {
             label: 'Retry tiles',
             onPressed: () {
               if (!mounted) return;
-              _tileFailureReported = false;
+              setState(() => _tileFailureReported = false);
               _tileReset.add(null);
             },
           ),
@@ -133,7 +252,9 @@ class _TripMapScreenState extends State<TripMapScreen> {
       setState(() {
         _optimizedRoute = route;
         _routeGeometry = route.routeGeometry;
+        _roadDays.clear();
       });
+      unawaited(_readRoadCache());
       widget.onItineraryChanged?.call(route);
       _fitMapBounds();
     } on Object {
@@ -157,6 +278,17 @@ class _TripMapScreenState extends State<TripMapScreen> {
   @override
   void initState() {
     super.initState();
+    _cityId = widget.cityId;
+    OfflineMapRepository.shared.changes.addListener(_loadStreetMap);
+    unawaited(_loadStreetMap());
+    _internetSubscription = InternetConnectivity.changes.listen((available) {
+      if (!mounted || _internetAvailable == available) return;
+      setState(() {
+        _internetAvailable = available;
+        if (available) _tileFailureReported = false;
+      });
+      if (available) unawaited(_refreshRoadDay());
+    }, onError: (Object _) {});
     _perfWatch.start();
     _ownsTripService = widget.tripService == null;
     _tripService = widget.tripService ?? TripService();
@@ -189,6 +321,7 @@ class _TripMapScreenState extends State<TripMapScreen> {
       _routeGeometry =
           widget.initialRouteGeometry ??
           widget.initialOptimizedRoute?.routeGeometry;
+      unawaited(_readRoadCache());
       _isLoading = false;
 
       developer.log(
@@ -209,6 +342,8 @@ class _TripMapScreenState extends State<TripMapScreen> {
 
   @override
   void dispose() {
+    OfflineMapRepository.shared.changes.removeListener(_loadStreetMap);
+    unawaited(_internetSubscription?.cancel());
     _tileReset.close();
     if (_ownsTripService) _tripService.close();
     if (_ownsSavedPlaceService) _savedPlaceService.close();
@@ -230,8 +365,10 @@ class _TripMapScreenState extends State<TripMapScreen> {
       if (!mounted) return;
       setState(() {
         _routeGeometry = geom;
+        _roadDays.clear();
         _isRouteLoading = false;
       });
+      unawaited(_readRoadCache());
       developer.log(
         '[MapPerformance] Route geometry ready in ${_perfWatch.elapsedMilliseconds}ms',
         name: 'TripMap',
@@ -286,9 +423,11 @@ class _TripMapScreenState extends State<TripMapScreen> {
       setState(() {
         _startLocation = start;
         _savedPlaces = savedPlacesResult;
+        _cityId = tripDraft.destination?.id ?? _cityId;
         _durationDays = tripDraft.durationDays;
         _isLoading = false;
       });
+      unawaited(_loadStreetMap());
 
       developer.log(
         '[MapPerformance] Base map and ${_savedPlaces.length} markers ready in ${_perfWatch.elapsedMilliseconds}ms',
@@ -346,12 +485,14 @@ class _TripMapScreenState extends State<TripMapScreen> {
     setState(() {
       _optimizedRoute = routeResult ?? _optimizedRoute;
       _routeGeometry = geometryResult ?? _routeGeometry;
+      _roadDays.clear();
       if (routeResult != null && _durationDays == null) {
         _durationDays = routeResult.totalDays;
       }
       _isRouteLoading = false;
       _routeUnavailable = failed;
     });
+    unawaited(_readRoadCache());
 
     developer.log(
       '[MapPerformance] Route ready in ${_perfWatch.elapsedMilliseconds}ms',
@@ -424,8 +565,18 @@ class _TripMapScreenState extends State<TripMapScreen> {
 
     for (final day in filteredDays) {
       if (day.points.isNotEmpty) {
+        final road = _routeGeometry!.isOfflineOverview
+            ? _roadDays[day.dayNumber]?.day
+            : null;
         polylines.add(
-          Polyline(points: day.points, color: AppColors.teal, strokeWidth: 4.5),
+          Polyline(
+            points: road?.points ?? day.points,
+            color: AppColors.teal,
+            strokeWidth: 4.5,
+            pattern: road == null && _routeGeometry!.isOfflineOverview
+                ? const StrokePattern.dotted()
+                : const StrokePattern.solid(),
+          ),
         );
       }
     }
@@ -434,6 +585,20 @@ class _TripMapScreenState extends State<TripMapScreen> {
 
   List<Marker> _buildMarkers() {
     final markers = <Marker>[];
+
+    if (_devicePosition case final position?) {
+      markers.add(
+        Marker(
+          point: LatLng(position.latitude, position.longitude),
+          width: 32,
+          height: 32,
+          child: Semantics(
+            label: 'Your location',
+            child: const Icon(Icons.my_location, color: Colors.blue),
+          ),
+        ),
+      );
+    }
 
     if (_startLocation != null) {
       markers.add(
@@ -803,7 +968,21 @@ class _TripMapScreenState extends State<TripMapScreen> {
   @override
   Widget build(BuildContext context) {
     return YCScaffold(
-      appBar: AppBar(title: const Text('Your trip map')),
+      appBar: AppBar(
+        title: const Text('Your trip map'),
+        actions: [
+          if (!kIsWeb)
+            IconButton(
+              tooltip: 'Offline maps',
+              icon: const Icon(Icons.download_for_offline_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const OfflineDataScreen(),
+                ),
+              ),
+            ),
+        ],
+      ),
       body: _buildBody(),
     );
   }
@@ -872,24 +1051,42 @@ class _TripMapScreenState extends State<TripMapScreen> {
                 options: MapOptions(
                   initialCenter: center,
                   initialZoom: 13.0,
-                  backgroundColor: _offlineMap
+                  backgroundColor: !_showLiveTiles
                       ? const Color(0xFFF0F4F8)
                       : const Color(0xFFE0E0E0),
                   onMapReady: _fitMapBounds,
                 ),
                 children: [
-                  if (!_offlineMap)
+                  if (_streetMap case final streets?)
+                    PolylineLayer(
+                      polylines: [
+                        for (final (kind, color, width) in [
+                          ('water', const Color(0xFF8CBCD3), 3.0),
+                          ('local', const Color(0xFFC0CBD3), 1.5),
+                          ('major', const Color(0xFF8F9FAE), 2.4),
+                        ])
+                          for (final points
+                              in streets.lines[kind] ?? const <List<LatLng>>[])
+                            Polyline(
+                              points: points,
+                              color: color,
+                              strokeWidth: width,
+                            ),
+                      ],
+                    ),
+                  if (_showLiveTiles)
                     TileLayer(
                       urlTemplate:
                           'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.yatracanvas.app',
+                      userAgentPackageName: 'com.yatracanvas.yatra_canvas',
+                      panBuffer: 0,
                       reset: _tileReset.stream,
                       evictErrorTileStrategy: EvictErrorTileStrategy.dispose,
                       errorTileCallback: (_, _, _) => _onTileFailure(),
                     ),
                   PolylineLayer(polylines: _buildPolylines()),
                   MarkerLayer(markers: _buildMarkers()),
-                  if (!_offlineMap)
+                  if (_showLiveTiles || _streetMap != null)
                     RichAttributionWidget(
                       attributions: [
                         TextSourceAttribution(
@@ -953,6 +1150,9 @@ class _TripMapScreenState extends State<TripMapScreen> {
                               onTap: () {
                                 setState(() => _selectedDay = day);
                                 _fitMapBounds();
+                                if (_internetAvailable == true) {
+                                  unawaited(_refreshRoadDay());
+                                }
                               },
                             ),
                           ],
@@ -976,6 +1176,11 @@ class _TripMapScreenState extends State<TripMapScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        IconButton(
+                          tooltip: 'Show current location',
+                          onPressed: _locating ? null : _locate,
+                          icon: const Icon(Icons.my_location_rounded),
+                        ),
                         IconButton(
                           tooltip: 'Fit trip on map',
                           onPressed: _fitMapBounds,
@@ -1118,7 +1323,7 @@ class _TripMapScreenState extends State<TripMapScreen> {
             ],
           ),
         ),
-        if (_offlineMap)
+        if (_offlineMap || !_showLiveTiles)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: SafeArea(
@@ -1133,13 +1338,32 @@ class _TripMapScreenState extends State<TripMapScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Offline route overview',
+                        _routeGeometry?.isOfflineOverview == true || _offlineMap
+                            ? 'Offline route overview'
+                            : 'Trip map',
                         style: AppTextStyles.label,
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'Lines connect stops in visit order. Street maps and road directions are unavailable offline.',
+                      Text(
+                        [
+                          if (!_showLiveTiles)
+                            _streetMap == null
+                                ? 'Detailed maps have not been downloaded. Your saved places remain visible.'
+                                : 'Offline streets · coverage is limited to the downloaded region.',
+                          if (_offlineMap) _routeSourceLabel,
+                        ].join(' '),
                       ),
+                      if (_offlineMap &&
+                          _internetAvailable != false &&
+                          (_routeGeometry?.days.any(
+                                (day) => day.points.length >= 2,
+                              ) ??
+                              false))
+                        TextButton.icon(
+                          onPressed: () => _refreshRoadDay(explicit: true),
+                          icon: const Icon(Icons.route_outlined),
+                          label: const Text('Refresh road route'),
+                        ),
                       if ((_optimizedRoute?.places.isEmpty ?? true) &&
                           _savedPlaces.isNotEmpty)
                         TextButton.icon(
@@ -1157,6 +1381,33 @@ class _TripMapScreenState extends State<TripMapScreen> {
           ),
       ],
     );
+  }
+
+  String get _routeSourceLabel {
+    final visible =
+        _routeGeometry?.days
+            .where(
+              (day) => _selectedDay == null || day.dayNumber == _selectedDay,
+            )
+            .toList() ??
+        [];
+    final hasLive = visible.any(
+      (day) => _roadDays[day.dayNumber]?.live == true,
+    );
+    final hasCached = visible.any(
+      (day) => _roadDays[day.dayNumber]?.live == false,
+    );
+    final hasSchematic =
+        visible.isEmpty ||
+        visible.any(
+          (day) =>
+              day.points.length >= 2 && !_roadDays.containsKey(day.dayNumber),
+        );
+    return [
+      if (hasLive) 'Live road route.',
+      if (hasCached) 'Cached road route.',
+      if (hasSchematic) 'Dotted lines connect stops directly in visit order.',
+    ].join(' ');
   }
 }
 

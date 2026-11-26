@@ -1,5 +1,14 @@
 # YatraCanvas roadmap
 
+## Offline intelligence phase seven, 2026-11-24
+
+[IMPLEMENTED] Contextual copilot answers, deterministic mixed interest ranking,
+and confirmed local replan previews. Updated curator queues carry additional
+government sources for identity review. [PARTIAL] Physical Android acceptance
+and approved destination data remain open. [PLANNED] Validate preview clarity
+on phones, gather road timing evidence, and certify a candidate from signed
+curator decisions. [Phase 7 results](OFFLINE_INTELLIGENCE_PHASE_SEVEN.md)
+
 ## Offline intelligence phase six, 2026-11-22
 
 [IMPLEMENTED] A signed Android test APK, scoped device diagnostics, CityPack
@@ -437,3 +446,17 @@ use labelled placeholders rather than repeating a category photograph.
 road-following offline navigation, broader transport coverage and wider real-photo coverage remain
 future data/engineering work. Latest changes have automated widget/SQLite evidence; final physical
 phone acceptance and measured motion performance remain unverified. See [report](OFFLINE_ROUTE_SEARCH_FIX.md).
+
+## Phase 8 acceptance
+
+`[PARTIAL]` Hybrid Discover, device street maps and the Assistant are integrated. Release,
+provider and physical device evidence are tracked in the
+[Phase 8 audit and acceptance](OFFLINE_INTELLIGENCE_PHASE_EIGHT.md). Model training remains
+deferred. Follow-up acceptance includes hosted road routing and physical device coverage.
+
+## Product UI direction, 2026-11-26
+
+`[IMPLEMENTED]` The original Flutter UI and interaction patterns remain the baseline
+for upcoming product work. The Phase 8 controls extend that UI, including separate
+Assistant entry points and Offline data. The protected floating glass navigation
+continues to use the approved design. See [the decision](DECISIONS.md#original-yatracanvas-ui-and-ux-2026-11-26).

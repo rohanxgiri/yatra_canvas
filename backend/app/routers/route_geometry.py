@@ -2,19 +2,23 @@
 
 from typing import Annotated
 from uuid import UUID
+from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
 from sqlmodel import Session
 
 from app.core.config import get_settings
 from app.database import get_session
 from app.schemas import TripRouteGeometryRead
+from app.schemas.route_geometry import DayRouteGeometryRead
 from app.services.route_geometry_service import (
     OpenRouteServiceGeometryProvider,
     OSRMGeometryProvider,
     RouteGeometryConfigurationError,
     RouteGeometryError,
     RouteGeometryProvider,
+    RoutePoint,
     RouteGeometryService,
     RouteGeometryTimeoutError,
     RouteGeometryTripNotFoundError,
@@ -23,6 +27,7 @@ from app.services.route_geometry_service import (
 )
 
 router = APIRouter(prefix="/trips", tags=["route-geometry"])
+local_route_router = APIRouter(prefix="/routes", tags=["route-geometry"])
 SessionDependency = Annotated[Session, Depends(get_session)]
 
 _service_instance: RouteGeometryService | None = None
@@ -58,6 +63,40 @@ RouteGeometryServiceDependency = Annotated[
 RouteGeometryProviderDependency = Annotated[
     RouteGeometryProvider, Depends(get_route_geometry_provider)
 ]
+
+
+class Coordinate(BaseModel):
+    latitude: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    longitude: float = Field(ge=-180, le=180, allow_inf_nan=False)
+
+
+class LocalRouteRequest(BaseModel):
+    points: list[Coordinate] = Field(min_length=2, max_length=30)
+
+
+@local_route_router.post("/geometry", response_model=DayRouteGeometryRead)
+async def get_local_trip_geometry(
+    request: LocalRouteRequest,
+    service: RouteGeometryServiceDependency,
+    provider: RouteGeometryProviderDependency,
+) -> DayRouteGeometryRead:
+    """Compute geometry for one local day without creating a hosted trip."""
+    points = [RoutePoint(point.latitude, point.longitude) for point in request.points]
+    try:
+        route = await service.get_local_geometry(points, provider)
+    except RouteGeometryValidationError as exc:
+        raise HTTPException(422, detail=str(exc)) from exc
+    except RouteGeometryConfigurationError as exc:
+        raise HTTPException(503, detail="Road routing is unavailable.") from exc
+    except RouteGeometryTimeoutError as exc:
+        raise HTTPException(504, detail="Road routing timed out.") from exc
+    except RouteGeometryError as exc:
+        raise HTTPException(502, detail="Could not load a road route.") from exc
+    return DayRouteGeometryRead(
+        day_number=1, coordinates=route.coordinates,
+        distance_meters=route.distance_meters, duration_seconds=route.duration_seconds,
+        legs=[asdict(leg) for leg in route.legs],
+    )
 
 
 @router.get("/{trip_id}/route-geometry", response_model=TripRouteGeometryRead)

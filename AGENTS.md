@@ -28,6 +28,19 @@ significantly redesigning a screen.
 Maintain YatraCanvas's own identity. Do not copy Wanderlog branding, logo, exact colors,
 marketing content, or screens pixel-for-pixel.
 
+Use the original Flutter UI and its design tokens as the baseline for product changes.
+The accepted direction is recorded in [Decisions](docs/DECISIONS.md#original-yatracanvas-ui-and-ux-2026-11-26).
+
+## Protected bottom navigation
+
+Preserve the approved icon-only floating glass bottom navigation across Home, Explore, Saved,
+and Profile. Keep its glass treatment, icons, tab order, dimensions, placement, surface-specific
+icon colors, and sliding selection indicator exactly as approved. This restriction applies to
+`lib/widgets/yatra_bottom_navigation.dart`, its placement and styling in the Home shell, and any
+shared assets or styles that change its rendering. General UI polish, redesigns, and animation
+requests do not authorize changes to this bar. Change it only if the user explicitly requests a
+change to the bottom navigation itself.
+
 ## Agent workflow skills
 
 The project-local workflow pack in `.agents/skills/` provides `scope`, `audit`, `architect`,

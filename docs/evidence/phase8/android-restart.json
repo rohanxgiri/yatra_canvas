@@ -1,0 +1,7 @@
+{
+  "physical_device": false,
+  "checks": [],
+  "user": 0,
+  "airplane_mode": true,
+  "error": "adb.exe: device 'emulator-5554' not found"
+}

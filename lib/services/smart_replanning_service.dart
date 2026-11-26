@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'local_first_client.dart';
+import 'offline_trip_context.dart';
 
 import '../config/api_config.dart';
 import '../models/itinerary_stop_status.dart';
@@ -57,7 +58,10 @@ class SmartReplanningService {
     }
   }
 
-  Future<TripReplanPreview> getReplanPreview(String tripId) async {
+  Future<TripReplanPreview> getReplanPreview(
+    String tripId, {
+    OfflineTripChange? change,
+  }) async {
     final normalizedTripId = tripId.trim();
     if (normalizedTripId.isEmpty) {
       throw const SmartReplanningException('Trip ID is required.');
@@ -67,6 +71,10 @@ class SmartReplanningService {
           Uri.parse(
             '$_baseUrl/trips/${Uri.encodeComponent(normalizedTripId)}/replan-preview',
           ),
+          headers: change == null ? null : {'Content-Type': 'application/json'},
+          body: change == null
+              ? null
+              : jsonEncode({'assistant_change': change.toJson()}),
         )
         .timeout(_requestTimeout);
 
@@ -82,7 +90,11 @@ class SmartReplanningService {
     }
   }
 
-  Future<OptimizedRoute> applyReplan(String tripId) async {
+  Future<OptimizedRoute> applyReplan(
+    String tripId, {
+    String? localPreviewToken,
+    OfflineTripChange? change,
+  }) async {
     final normalizedTripId = tripId.trim();
     if (normalizedTripId.isEmpty) {
       throw const SmartReplanningException('Trip ID is required.');
@@ -92,6 +104,15 @@ class SmartReplanningService {
           Uri.parse(
             '$_baseUrl/trips/${Uri.encodeComponent(normalizedTripId)}/replan-apply',
           ),
+          headers: localPreviewToken == null
+              ? null
+              : {'Content-Type': 'application/json'},
+          body: localPreviewToken == null
+              ? null
+              : jsonEncode({
+                  'local_preview_token': localPreviewToken,
+                  if (change != null) 'assistant_change': change.toJson(),
+                }),
         )
         .timeout(_requestTimeout);
 
@@ -156,8 +177,6 @@ class SmartReplanningService {
       'target_day_id': ?targetDayId?.trim(),
     };
 
-
-
     final response = await _client
         .post(
           Uri.parse(
@@ -176,7 +195,10 @@ class SmartReplanningService {
         jsonDecode(response.body) as Map<String, dynamic>,
       );
     } catch (error) {
-      throw SmartReplanningException('Failed to parse move place response.', error);
+      throw SmartReplanningException(
+        'Failed to parse move place response.',
+        error,
+      );
     }
   }
 
@@ -206,7 +228,6 @@ class SmartReplanningService {
   }
 
   String _errorMessage(http.Response response) {
-
     try {
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       final detail = body['detail'];

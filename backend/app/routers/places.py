@@ -9,6 +9,7 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from pydantic import Field
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
@@ -17,7 +18,7 @@ from sqlmodel import Session, col, select
 from app.core.config import Settings, get_settings
 from app.core.request_context import get_request_id, resolve_request_id
 from app.database import get_session
-from app.models import City, Place
+from app.models import City, Place, PlaceSource
 from app.schemas import (
     DiscoveryCategory,
     PlaceCreate,
@@ -830,3 +831,35 @@ def resolve_manual_place(
     session.refresh(place)
     result, _ = build_place_reads(session, [place])
     return result[0]
+
+
+class PublishedPlaceDetails(PlaceRead):
+    address: str | None = None
+    website: str | None = None
+    field_sources: dict[str, str] = Field(default_factory=dict)
+    osm_id: str | None = None
+
+
+@router.get("/cities/{city_id}/places/{place_id}", response_model=PublishedPlaceDetails)
+def get_published_place_details(
+    city_id: UUID, place_id: UUID, session: SessionDependency,
+) -> PublishedPlaceDetails:
+    place = session.get(Place, place_id)
+    if place is None or place.city_id != city_id or place.moderation_status != "ACTIVE":
+        raise HTTPException(status_code=404, detail="Place not found.")
+    reads, refresh = build_place_reads(session, [place])
+    schedule_place_image_enrichment(refresh, engine=session.get_bind())
+    result = PublishedPlaceDetails.model_validate(reads[0].model_dump())
+    sources = session.exec(select(PlaceSource).where(
+        PlaceSource.place_id == place_id,
+        col(PlaceSource.licence_identifier).ilike("ODbL%"),
+    ).order_by(col(PlaceSource.last_fetched_at).desc())).all()
+    for source in sources:
+        if result.osm_id is None and source.source in {"osm", "openstreetmap"}:
+            result.osm_id = source.external_place_id
+        for field in ("address", "website"):
+            value = getattr(source, field)
+            if value and not getattr(result, field):
+                setattr(result, field, value)
+                result.field_sources[field] = source.source_url or "https://www.openstreetmap.org/copyright"
+    return result

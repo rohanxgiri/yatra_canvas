@@ -35,6 +35,7 @@ class CityPackRepository {
   Database? _cache;
   Future<Database>? _cacheOpening;
   final cachedImages = ValueNotifier<Map<String, Map<String, dynamic>>>({});
+  final runtimeChanges = ValueNotifier<String?>(null);
 
   Future<Map<String, dynamic>> get index => _index ??= _loadIndex();
   Future<Map<String, dynamic>> _loadIndex() async {
@@ -315,14 +316,17 @@ class CityPackRepository {
     if (!includeRuntimeEnrichment) {
       return [for (final row in rows) _place(cityId, row)];
     }
-    final cached = await (await _runtimeCache()).query(
-      'enrichment',
-      where: 'expires_at > ?',
-      whereArgs: [DateTime.now().toUtc().toIso8601String()],
-    );
+    final ids = rows.map((row) => row['id']).toList();
+    final cached = ids.isEmpty
+        ? <Map<String, Object?>>[]
+        : await (await _runtimeCache()).query(
+            'enrichment',
+            where: 'place_id IN (${List.filled(ids.length, '?').join(',')})',
+            whereArgs: ids,
+          );
     final byId = {
       for (final row in cached)
-        row['place_id']: jsonDecode(row['payload'] as String) as Map,
+        row['place_id']: ?_runtimePayload(row['payload']),
     };
     return [
       for (final row in rows)
@@ -336,6 +340,22 @@ class CityPackRepository {
     ];
   }
 
+  Future<List<Map<String, dynamic>>> assistantPlaceNames(String cityId) async {
+    final db = await database(cityId);
+    const maximum = 1500;
+    final names = await db.query(
+      'places',
+      columns: ['id', 'name', 'name_en', 'name_hi', 'aliases'],
+      orderBy: 'id',
+      limit: maximum + 1,
+    );
+    if (names.length > maximum) return const [];
+    return [
+      for (final row in names)
+        {...row, 'aliases': jsonDecode(row['aliases'] as String? ?? '[]')},
+    ];
+  }
+
   Future<Map<String, dynamic>?> getPlace(
     String cityId,
     String placeId, {
@@ -345,7 +365,16 @@ class CityPackRepository {
     final rows = await (await database(cityId))
         .query('places', where: 'id = ?', whereArgs: [placeId], limit: 1);
     timings['detail:$cityId'] = watch.elapsedMicroseconds / 1000;
-    if (rows.isEmpty) return null;
+    if (rows.isEmpty) {
+      if (!includeRuntimeEnrichment) return null;
+      final online = await (await _runtimeCache()).query(
+        'runtime_places',
+        where: 'city_id = ? AND place_id = ?',
+        whereArgs: [cityId, placeId],
+        limit: 1,
+      );
+      return online.isEmpty ? null : _runtimePayload(online.single['payload']);
+    }
     final place = _place(cityId, rows.single);
     return includeRuntimeEnrichment ? _withEnrichment(place) : place;
   }
@@ -482,26 +511,244 @@ class CityPackRepository {
   }
 
   Future<Database> _runtimeCache() => _cacheOpening ??= _openCache();
-  Future<Database> _openCache() async => _cache = await factory.openDatabase(
-    '${directory ?? await factory.getDatabasesPath()}/yatracanvas_enrichment.sqlite',
-    options: OpenDatabaseOptions(
-      version: 1,
-      onCreate: (db, _) => db.execute(
-        'CREATE TABLE enrichment (place_id TEXT PRIMARY KEY, payload TEXT NOT NULL, expires_at TEXT NOT NULL)',
-      ),
-    ),
-  );
+  Future<Database> _openCache() async {
+    final path =
+        '${directory ?? await factory.getDatabasesPath()}/yatracanvas_enrichment.sqlite';
+    final options = OpenDatabaseOptions(
+      version: 3,
+      onCreate: (db, _) async {
+        await db.execute(
+          'CREATE TABLE enrichment (place_id TEXT PRIMARY KEY, payload TEXT NOT NULL, expires_at TEXT NOT NULL)',
+        );
+        await _createRuntimeTables(db);
+      },
+      onUpgrade: (db, old, _) async {
+        if (old < 2) {
+          await _createRuntimeTables(db);
+        } else if (old < 3) {
+          await db.execute(_createRuntimeSync);
+        }
+      },
+    );
+    try {
+      return _cache = await factory.openDatabase(path, options: options);
+    } on DatabaseException catch (error) {
+      final message = error.toString().toLowerCase();
+      if (!message.contains('file is not a database') &&
+          !message.contains('database disk image is malformed')) {
+        rethrow;
+      }
+      final suffix = '.corrupt-${DateTime.now().millisecondsSinceEpoch}';
+      for (final candidate in [
+        path,
+        '$path-wal',
+        '$path-shm',
+        '$path-journal',
+      ]) {
+        final file = File(candidate);
+        if (await file.exists()) await file.rename('$candidate$suffix');
+      }
+      return _cache = await factory.openDatabase(path, options: options);
+    }
+  }
+
+  static Future<void> _createRuntimeTables(Database db) async {
+    await db.execute(
+      'CREATE TABLE runtime_places (city_id TEXT NOT NULL, place_id TEXT NOT NULL, payload TEXT NOT NULL, fetched_at TEXT NOT NULL, PRIMARY KEY (city_id, place_id))',
+    );
+    await db.execute(
+      'CREATE TABLE runtime_identities (city_id TEXT NOT NULL, provider_id TEXT NOT NULL, place_id TEXT NOT NULL, PRIMARY KEY (city_id, provider_id))',
+    );
+    await db.execute(
+      'CREATE TABLE assistant_history (thread TEXT NOT NULL, sequence INTEGER PRIMARY KEY AUTOINCREMENT, payload TEXT NOT NULL)',
+    );
+    await db.execute(
+      'CREATE INDEX assistant_history_thread ON assistant_history (thread, sequence)',
+    );
+    await db.execute(
+      'CREATE TABLE road_geometry (fingerprint TEXT PRIMARY KEY, payload TEXT NOT NULL, retrieved_at TEXT NOT NULL)',
+    );
+    await db.execute(_createRuntimeSync);
+  }
+
+  static const _createRuntimeSync =
+      'CREATE TABLE IF NOT EXISTS runtime_sync (city_id TEXT PRIMARY KEY, synced_at TEXT NOT NULL)';
+
+  Future<void> recordRuntimeSync(String cityId, DateTime time) async {
+    await (await _runtimeCache()).insert('runtime_sync', {
+      'city_id': cityId,
+      'synced_at': time.toUtc().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<DateTime?> lastRuntimeSync(String cityId) async {
+    try {
+      final rows = await (await _runtimeCache()).query(
+        'runtime_sync',
+        where: 'city_id = ?',
+        whereArgs: [cityId],
+      );
+      return rows.isEmpty
+          ? null
+          : DateTime.tryParse(rows.single['synced_at'] as String);
+    } on DatabaseException {
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> cachedRoadGeometry(String fingerprint) async {
+    final rows = await (await _runtimeCache()).query(
+      'road_geometry',
+      where: 'fingerprint = ?',
+      whereArgs: [fingerprint],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    final payload = _runtimePayload(rows.single['payload']);
+    return payload == null
+        ? null
+        : {...payload, 'retrieved_at': rows.single['retrieved_at']};
+  }
+
+  Future<void> saveRoadGeometry(
+    String fingerprint,
+    Map<String, dynamic> data,
+  ) async {
+    await (await _runtimeCache()).transaction((txn) async {
+      await txn.insert('road_geometry', {
+        'fingerprint': fingerprint,
+        'payload': jsonEncode(data),
+        'retrieved_at': DateTime.now().toUtc().toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      await txn.execute(
+        'DELETE FROM road_geometry WHERE fingerprint NOT IN (SELECT fingerprint FROM road_geometry ORDER BY retrieved_at DESC LIMIT 60)',
+      );
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> assistantHistory(String thread) async {
+    final rows = await (await _runtimeCache()).query(
+      'assistant_history',
+      where: 'thread = ?',
+      whereArgs: [thread],
+      orderBy: 'sequence DESC',
+      limit: 12,
+    );
+    return [for (final row in rows.reversed) ?_runtimePayload(row['payload'])];
+  }
+
+  Future<void> saveAssistantTurn(
+    String thread,
+    Map<String, dynamic> turn,
+  ) async {
+    await (await _runtimeCache()).transaction((txn) async {
+      await txn.insert('assistant_history', {
+        'thread': thread,
+        'payload': jsonEncode(turn),
+      });
+      await txn.rawDelete(
+        'DELETE FROM assistant_history WHERE thread = ? AND sequence NOT IN (SELECT sequence FROM assistant_history WHERE thread = ? ORDER BY sequence DESC LIMIT 12)',
+        [thread, thread],
+      );
+    });
+  }
+
+  static Map<String, dynamic>? _runtimePayload(Object? value) {
+    try {
+      final decoded = jsonDecode(value as String);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> runtimePlaces(String cityId) async {
+    final rows = await (await _runtimeCache()).query(
+      'runtime_places',
+      where: 'city_id = ?',
+      whereArgs: [cityId],
+      orderBy: 'fetched_at DESC, place_id',
+      limit: 250,
+    );
+    return [for (final row in rows) ?_runtimePayload(row['payload'])];
+  }
+
+  Future<Map<String, String>> runtimeIdentities(String cityId) async {
+    final rows = await (await _runtimeCache()).query(
+      'runtime_identities',
+      where: 'city_id = ?',
+      whereArgs: [cityId],
+    );
+    return {
+      for (final row in rows)
+        row['provider_id'] as String: row['place_id'] as String,
+    };
+  }
+
+  Future<void> saveRuntimePlaces(
+    String cityId,
+    List<Map<String, dynamic>> places,
+    Map<String, String> identities,
+  ) async {
+    final now = DateTime.now().toUtc().toIso8601String();
+    await (await _runtimeCache()).transaction((txn) async {
+      final batch = txn.batch();
+      for (final place in places) {
+        batch.insert('runtime_places', {
+          'city_id': cityId,
+          'place_id': place['id'],
+          'payload': jsonEncode(place),
+          'fetched_at': now,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      for (final entry in identities.entries) {
+        batch.insert('runtime_identities', {
+          'city_id': cityId,
+          'provider_id': entry.key,
+          'place_id': entry.value,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      await batch.commit(noResult: true);
+      await txn.rawDelete(
+        'DELETE FROM runtime_places WHERE city_id = ? AND place_id NOT IN (SELECT place_id FROM runtime_places WHERE city_id = ? ORDER BY fetched_at DESC, place_id LIMIT 500)',
+        [cityId, cityId],
+      );
+    });
+  }
+
+  void publishRuntimeChange(String cityId) {
+    runtimeChanges.value = null;
+    runtimeChanges.value = cityId;
+  }
 
   Future<void> cacheEnrichment(
     String placeId,
     Map<String, dynamic> fields, {
     Duration ttl = const Duration(hours: 24),
   }) async {
-    await (await _runtimeCache()).insert('enrichment', {
-      'place_id': placeId,
-      'payload': jsonEncode(fields),
-      'expires_at': DateTime.now().toUtc().add(ttl).toIso8601String(),
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    if (fields.isEmpty) return;
+    await (await _runtimeCache()).transaction((txn) async {
+      final rows = await txn.query(
+        'enrichment',
+        where: 'place_id = ?',
+        whereArgs: [placeId],
+      );
+      final retained = rows.isEmpty
+          ? null
+          : _runtimePayload(rows.single['payload']);
+      await txn.insert('enrichment', {
+        'place_id': placeId,
+        'payload': jsonEncode({
+          ...?retained,
+          ...fields,
+          'runtime_provenance': {
+            ...?retained?['runtime_provenance'] as Map?,
+            ...?fields['runtime_provenance'] as Map?,
+          },
+        }),
+        'expires_at': DateTime.now().toUtc().add(ttl).toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
     if (fields['image'] is Map) {
       cachedImages.value = {
         ...cachedImages.value,
@@ -519,17 +766,10 @@ class CityPackRepository {
       whereArgs: [base['id']],
       limit: 1,
     );
-    if (rows.isEmpty ||
-        DateTime.parse(rows.single['expires_at'] as String)
-            .isBefore(DateTime.now().toUtc())) {
-      return base;
-    }
-    return mergeMissingFields(
-      base,
-      Map<String, dynamic>.from(
-        jsonDecode(rows.single['payload'] as String) as Map,
-      ),
-    );
+    final fields = rows.isEmpty
+        ? null
+        : _runtimePayload(rows.single['payload']);
+    return fields == null ? base : mergeMissingFields(base, fields);
   }
 
   static Map<String, dynamic> mergeMissingFields(
@@ -537,10 +777,27 @@ class CityPackRepository {
     Map<String, dynamic> enrichment,
   ) {
     final result = Map<String, dynamic>.from(base);
-    for (final field in ['description', 'website', 'image']) {
-      if (base[field] == null || base[field] == '') {
-        result[field] = enrichment[field] ?? base[field];
+    final applied = <String>{};
+    for (final field in [
+      'description',
+      'website',
+      'address',
+      'recommended_visit_minutes',
+    ]) {
+      if ((base[field] == null || base[field] == '') &&
+          enrichment[field] != null) {
+        result[field] = enrichment[field];
+        applied.add(field);
       }
+    }
+    final image = base['image'];
+    if ((image == null ||
+            image is Map &&
+                (image['media_class'] == 'category_fallback' ||
+                    image['status'] != 'resolved')) &&
+        enrichment['image'] is Map) {
+      result['image'] = enrichment['image'];
+      applied.add('image');
     }
     if (base['hours_verification'] == 'UNKNOWN' &&
         enrichment['opening_hours'] is Map &&
@@ -551,7 +808,13 @@ class CityPackRepository {
         'hours_verification': 'UNVERIFIED',
         'raw_opening_hours': enrichment['raw_opening_hours'],
       });
+      applied.add('opening_hours');
     }
+    final evidence = enrichment['runtime_provenance'] as Map? ?? {};
+    result['runtime_provenance'] = {
+      for (final field in applied)
+        if (evidence[field] != null) field: evidence[field],
+    };
     result['enrichment_state'] = 'cached';
     return result;
   }

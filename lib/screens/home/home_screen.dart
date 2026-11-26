@@ -1,16 +1,20 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../data/popular_destinations.dart';
 import '../../models/yatra_session.dart';
 import '../../models/auth_controller.dart';
 import '../../models/library_controller.dart';
 import '../../services/trip_library_service.dart';
+import '../../services/offline_travel_assistant.dart';
+import '../../theme/yc_motion.dart';
 import '../../widgets/yatra_bottom_navigation.dart';
 import '../account/account_screens.dart';
 import '../create_trip/destination_selection_screen.dart';
 import '../explore/explore_page.dart';
+import '../place_discovery/assistant_screen.dart';
 import 'widgets/continue_planning_card.dart';
 import 'widgets/home_background.dart';
 import 'widgets/home_destination_card.dart';
@@ -32,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // Guest favorites are intentionally empty until the traveller chooses one.
   final Set<String> _favorites = YatraSession.instance.favorites;
   int _selectedDestination = 0;
+  bool _hasChangedDestination = false;
   LibraryController get _library =>
       widget.library ?? LibraryController.instance;
 
@@ -87,28 +92,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _selectDestination(int index) {
-    switch (index) {
-      case 0:
-        if (_selectedDestination != 0) {
-          setState(() => _selectedDestination = 0);
+    if (index == 2) {
+      _openCreateTrip();
+      return;
+    }
+    if (index == _selectedDestination) {
+      if (index == 0 && _scrollController.hasClients) {
+        if (MediaQuery.disableAnimationsOf(context)) {
+          _scrollController.jumpTo(0);
         } else {
           _scrollController.animateTo(
             0,
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeOut,
+            duration: YCMotion.component,
+            curve: YCMotion.standard,
           );
         }
-      case 1:
-        if (_selectedDestination != 1) {
-          setState(() => _selectedDestination = 1);
-        }
-      case 2:
-        _openCreateTrip();
-      case 3:
-        setState(() => _selectedDestination = 3);
-      case 4:
-        setState(() => _selectedDestination = 4);
+      }
+      return;
     }
+    setState(() {
+      _selectedDestination = index;
+      _hasChangedDestination = true;
+    });
   }
 
   @override
@@ -124,7 +129,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     builder: (context, _) => PopScope(
       canPop: _selectedDestination == 0,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) setState(() => _selectedDestination = 0);
+        if (!didPop && _selectedDestination != 0) _selectDestination(0);
       },
       child: Scaffold(
         body: LayoutBuilder(
@@ -141,31 +146,38 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 child: Stack(
                   children: [
                     Positioned.fill(
-                      child: switch (_selectedDestination) {
-                        0 => KeyedSubtree(
-                          key: const ValueKey('home-page'),
-                          child: _buildHomePage(padding, s),
-                        ),
-                        1 => ExplorePage(
-                          key: const ValueKey('explore-page'),
-                          favorites: _favorites,
-                          onFavorite: _toggleFavorite,
-                          onOpenTripCreation: _openCreateTrip,
-                          onOpenDestination: (name) =>
-                              _openCreateTrip(destination: name),
-                        ),
-                        3 => SavedScreen(
-                          favorites: _favorites,
-                          onFavorite: _toggleFavorite,
-                          embedded: true,
-                          onExplore: () => _selectDestination(1),
-                        ),
-                        _ => ProfileScreen(
-                          favorites: _favorites,
-                          onFavorite: _toggleFavorite,
-                          embedded: true,
-                        ),
-                      },
+                      child: YCContentEntrance(
+                        key: ValueKey(_selectedDestination),
+                        enabled: _hasChangedDestination,
+                        initialOpacity: .90,
+                        travel: 0,
+                        child: switch (_selectedDestination) {
+                          0 => KeyedSubtree(
+                            key: const PageStorageKey('home-page'),
+                            child: _buildHomePage(padding, s),
+                          ),
+                          1 => ExplorePage(
+                            key: const PageStorageKey('explore-page'),
+                            favorites: _favorites,
+                            onFavorite: _toggleFavorite,
+                            onOpenTripCreation: _openCreateTrip,
+                            onOpenDestination: (name) =>
+                                _openCreateTrip(destination: name),
+                          ),
+                          3 => SavedScreen(
+                            favorites: _favorites,
+                            onFavorite: _toggleFavorite,
+                            embedded: true,
+                            onExplore: () => _selectDestination(1),
+                          ),
+                          _ => ProfileScreen(
+                            favorites: _favorites,
+                            onFavorite: _toggleFavorite,
+                            embedded: true,
+                            onOpenSaved: () => _selectDestination(3),
+                          ),
+                        },
+                      ),
                     ),
                     Positioned(
                       left: 0,
@@ -228,6 +240,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     scale: scale,
                     name: YatraSession.instance.name,
                     onProfile: () => _selectDestination(4),
+                    onAssistant: !kIsWeb && offlineAssistantEnabled
+                        ? () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const AssistantScreen(),
+                              ),
+                            );
+                          }
+                        : null,
                   ),
                   SizedBox(height: 41 * scale),
                   HomeSearchBar(scale: scale, onSearch: _openCreateTrip),

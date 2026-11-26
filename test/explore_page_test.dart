@@ -2,6 +2,7 @@ import 'package:yatra_canvas/models/library_controller.dart';
 import 'package:yatra_canvas/models/auth_controller.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:yatra_canvas/models/yatra_session.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -27,6 +28,9 @@ Future<void> _pumpShell(
   final font = FontLoader('HomeInter')
     ..addFont(rootBundle.load('lib/assets/fonts/Inter.ttf'));
   await font.load();
+  final icons = FontLoader('MaterialIcons')
+    ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+  await icons.load();
   await tester.pumpWidget(
     MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -38,7 +42,9 @@ Future<void> _pumpShell(
         ),
         child: RepaintBoundary(
           key: ValueKey('shell-render'),
-          child: HomeScreen(library: LibraryController(auth: AuthController.instance)),
+          child: HomeScreen(
+            library: LibraryController(auth: AuthController.instance),
+          ),
         ),
       ),
     ),
@@ -122,7 +128,15 @@ void main() {
     );
     expect(find.text('Get Inspired to Go'), findsOneWidget);
     expect(find.textContaining('Escape The Ordinary'), findsOneWidget);
-    expect(find.byType(Tooltip), findsNothing);
+    expect(find.byTooltip('Previous travel theme'), findsOneWidget);
+    expect(find.byTooltip('Next travel theme'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(YatraBottomNavigation),
+        matching: find.byType(Text),
+      ),
+      findsNothing,
+    );
     expect(
       find.descendant(
         of: find.byType(YatraBottomNavigation),
@@ -130,7 +144,13 @@ void main() {
       ),
       findsNothing,
     );
-    expect(find.byType(InkResponse), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(YatraBottomNavigation),
+        matching: find.byType(InkResponse),
+      ),
+      findsNothing,
+    );
     semantics.dispose();
   });
 
@@ -169,6 +189,48 @@ void main() {
     expect(food.selected, isTrue);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'tab switches restore Home scroll and the selected travel theme',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpShell(tester, 393);
+      const homeScroll = ValueKey('home-scroll');
+      final scrollable = find
+          .descendant(
+            of: find.byKey(homeScroll),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.drag(find.byKey(homeScroll), const Offset(0, -280));
+      await tester.pumpAndSettle();
+      final savedOffset = tester
+          .state<ScrollableState>(scrollable)
+          .position
+          .pixels;
+      expect(savedOffset, greaterThan(0));
+
+      await tester.tap(_action('Explore'));
+      await tester.pumpAndSettle();
+      final next = find.byTooltip('Next travel theme');
+      await tester.ensureVisible(next);
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Theme 3 of 7'), findsOneWidget);
+
+      await tester.tap(_action('Home'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.state<ScrollableState>(scrollable).position.pixels,
+        savedOffset,
+      );
+
+      await tester.tap(_action('Explore'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Theme 3 of 7'), findsOneWidget);
+      semantics.dispose();
+    },
+  );
 
   for (final width in [360.0, 393.0, 412.0, 430.0]) {
     testWidgets('Explore is responsive and reachable at $width px', (
@@ -258,7 +320,15 @@ void main() {
       final udaipurHeart = find.byWidgetPredicate(
         (w) => w is YatraFavoriteButton && w.name == 'Udaipur',
       );
-      expect(tester.widget<YatraFavoriteButton>(udaipurHeart).selected, isFalse);
+      expect(
+        tester.widget<YatraFavoriteButton>(udaipurHeart).selected,
+        isFalse,
+      );
+      await Scrollable.ensureVisible(
+        tester.element(udaipurHeart),
+        alignment: .4,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(udaipurHeart);
       await tester.pumpAndSettle();
       expect(tester.widget<YatraFavoriteButton>(udaipurHeart).selected, isTrue);

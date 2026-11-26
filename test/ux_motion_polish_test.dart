@@ -6,6 +6,39 @@ import 'package:yatra_canvas/widgets/trip_generation_experience.dart';
 import 'package:yatra_canvas/widgets/yc_pressable.dart';
 
 void main() {
+  testWidgets(
+    'changing content keeps only the active controls and respects reduced motion',
+    (tester) async {
+      Widget app(String label, {bool reduced = false}) => MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: reduced),
+          child: Scaffold(
+            body: YCContentEntrance(
+              key: ValueKey(label),
+              child: TextButton(onPressed: () {}, child: Text(label)),
+            ),
+          ),
+        ),
+      );
+      final opacity = find.descendant(
+        of: find.byType(YCContentEntrance),
+        matching: find.byType(Opacity),
+      );
+
+      await tester.pumpWidget(app('Old action'));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(app('New action'));
+      expect(find.text('Old action'), findsNothing);
+      expect(find.text('New action'), findsOneWidget);
+      expect(tester.widget<Opacity>(opacity).opacity, lessThan(1));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Opacity>(opacity).opacity, 1);
+
+      await tester.pumpWidget(app('Reduced motion action', reduced: true));
+      expect(tester.widget<Opacity>(opacity).opacity, 1);
+    },
+  );
+
   testWidgets('pressable compresses and recovers without Material ink', (
     tester,
   ) async {

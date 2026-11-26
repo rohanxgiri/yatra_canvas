@@ -32,6 +32,7 @@ flutter:
   shaders:
     - shaders/yatra_refractive_glass.frag
   assets:
+    - backend/map_regions/
     # CITYPACK ASSETS BEGIN
     - assets/citypacks/
     - assets/citypacks/goa/

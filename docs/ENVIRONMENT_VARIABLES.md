@@ -160,3 +160,10 @@ prepared city snapshots stay in the identity scoped SQLite store until authentic
 credentials. Export/sync use CLI city/version/output and checkout-path arguments. City Lab reuses its
 existing local operational settings. Runtime SQLite installation uses the platform database directory.
 See [actual commands](CITY_DATA_DEV_LOOP.md).
+
+## Phase 8 release configuration
+
+`[IMPLEMENTED]` The existing `ENABLE_OFFLINE_ASSISTANT` Dart define defaults to true in the
+regular Android release. `ENABLE_ANDROID_TEST_DIAGNOSTICS` remains opt in. Map downloads and
+road previews use the existing API base URL. The backend uses its existing route provider
+configuration. There are no added environment variables in Phase 8.

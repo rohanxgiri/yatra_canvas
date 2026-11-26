@@ -1,5 +1,15 @@
 # Architectural decisions
 
+## ADR-037, Keep copilot suggestions in the existing itinerary workflow
+
+- **Status** [IMPLEMENTED] for deterministic local suggestions and the existing
+  confirmable replan flow.
+- **Decision** Read the current Discover trip context and approved pack
+  fields. Use typed proposal intent to offer the existing planner review.
+  Bind local confirmation to the reviewed schedule and pack revision.
+  Keep speculative stop changes in the assistant as suggestions.
+- **Evidence** [Phase 7 verification](OFFLINE_INTELLIGENCE_PHASE_SEVEN.md).
+
 ## ADR-036, Signed curator activation for isolated release candidates
 
 - **Status:** [IMPLEMENTED] for preflight, signature verification and isolated
@@ -843,3 +853,28 @@ native guest values persist separately. This introduces no provider or environme
 [release verification](RELEASE_2026-11-15.md).
 `[PARTIAL]` Physical multi device checks remain open.
 See [spec](specs/0003-account-library.md) and [evidence](ACCOUNT_LIBRARY_IMPLEMENTATION.md).
+
+## Phase 8 runtime decisions
+
+- `[IMPLEMENTED]` Preserve local canonical place IDs and trip ownership. Store online payloads
+  and provider aliases outside immutable CityPacks. Prefer a conservative unambiguous merge
+  using exact name or alias, category and proximity when provider IDs are unavailable.
+- `[IMPLEMENTED]` Use the current Flutter Map renderer for a compact region of vector street
+  linework from raw OSM data. Package hashes and existing attribution make the download path
+  independent of public tile requests. Preserve the existing coordinate overview behind these
+  data sources.
+- `[IMPLEMENTED]` Keep the four tab navigation layout. Use separate Assistant entry points and
+  the existing local planner transaction to validate and apply reviewed suggestions.
+- `[PARTIAL]` Use configured server routing and a device cache for roads. A local routing
+  graph requires routable topology, access and turn constraints beyond the current linework.
+
+## Original YatraCanvas UI and UX, 2026-11-26
+
+`[IMPLEMENTED]` The original Flutter design is the accepted product baseline. The
+Stageshow redesign was evaluated in a separate Android build named YatraCanvas Studio.
+The user chose the original layout, visual style, and interaction patterns after that
+comparison.
+
+Keep the approved floating glass navigation, including its existing tab order and
+Create Trip action. Extend the original UI when adding features such as the Assistant,
+offline data and trip maps. Keep the Studio source and APK in the experiment workspace.

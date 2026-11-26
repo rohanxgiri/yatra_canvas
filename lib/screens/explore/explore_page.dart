@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../data/popular_destinations.dart';
+import '../../theme/yc_motion.dart';
 import '../home/widgets/home_destination_card.dart';
 import '../home/widgets/home_style.dart';
 import '../home/widgets/yatra_refractive_glass.dart';
@@ -28,6 +29,8 @@ class ExplorePage extends StatefulWidget {
 class _ExplorePageState extends State<ExplorePage> {
   late final PageController _controller;
   int _selectedPage = 1;
+  bool _hasRestoredPage = false;
+  static const _pageStorageId = 'explore-selected-theme';
 
   static const _categories = <ExploreCategory>[
     ExploreCategory(
@@ -68,9 +71,43 @@ class _ExplorePageState extends State<ExplorePage> {
   ];
 
   @override
-  void initState() {
-    super.initState();
-    _controller = PageController(viewportFraction: .82, initialPage: 1);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_hasRestoredPage) return;
+    _hasRestoredPage = true;
+    final storedPage = PageStorage.maybeOf(context)
+        ?.readState(context, identifier: _pageStorageId);
+    if (storedPage is int &&
+        storedPage >= 0 &&
+        storedPage < _categories.length) {
+      _selectedPage = storedPage;
+    }
+    _controller = PageController(
+      viewportFraction: .82,
+      initialPage: _selectedPage,
+      keepPage: false,
+    );
+  }
+
+  void _changePage(int page) {
+    setState(() => _selectedPage = page);
+    PageStorage.maybeOf(context)
+        ?.writeState(context, page, identifier: _pageStorageId);
+  }
+
+  void _moveTo(int page) {
+    if (!_controller.hasClients || page < 0 || page >= _categories.length) {
+      return;
+    }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.jumpToPage(page);
+    } else {
+      _controller.animateToPage(
+        page,
+        duration: YCMotion.navigation,
+        curve: YCMotion.standard,
+      );
+    }
   }
 
   @override
@@ -84,6 +121,7 @@ class _ExplorePageState extends State<ExplorePage> {
     children: [
       const Positioned.fill(child: _ExploreBackground()),
       SafeArea(
+        key: const PageStorageKey('explore-content'),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;
@@ -92,6 +130,7 @@ class _ExplorePageState extends State<ExplorePage> {
             final carouselWidth = math.min(width, 520.0);
             final carouselHeight = (carouselWidth * .75).clamp(286.0, 371.0);
             final headingSize = (width * .082).clamp(30.0, 52.0);
+            final reduceMotion = MediaQuery.disableAnimationsOf(context);
             return CustomScrollView(
               key: const ValueKey('explore-scroll'),
               slivers: [
@@ -184,76 +223,100 @@ class _ExplorePageState extends State<ExplorePage> {
                             key: const ValueKey('explore-carousel'),
                             controller: _controller,
                             itemCount: _categories.length,
-                            onPageChanged: (value) =>
-                                setState(() => _selectedPage = value),
-                            itemBuilder: (context, index) => AnimatedBuilder(
-                              animation: _controller,
-                              builder: (context, child) {
-                                final page = _controller.hasClients
-                                    ? (_controller.page ??
-                                          _controller.initialPage.toDouble())
-                                    : _controller.initialPage.toDouble();
-                                final distance = (page - index).abs().clamp(
-                                  0.0,
-                                  1.0,
-                                );
-                                return Transform.scale(
-                                  scale: 1 - .075 * distance,
-                                  child: Opacity(
-                                    opacity: 1 - .2 * distance,
-                                    child: child,
-                                  ),
-                                );
-                              },
-                              child: ExploreCategoryCard(
+                            onPageChanged: _changePage,
+                            itemBuilder: (context, index) {
+                              final card = ExploreCategoryCard(
                                 category: _categories[index],
                                 selected: _selectedPage == index,
                                 onTap: widget.onOpenTripCreation,
-                              ),
-                            ),
+                              );
+                              if (reduceMotion) return card;
+                              return AnimatedBuilder(
+                                animation: _controller,
+                                builder: (context, child) {
+                                  final page = _controller.hasClients
+                                      ? (_controller.page ??
+                                            _controller.initialPage.toDouble())
+                                      : _controller.initialPage.toDouble();
+                                  final distance = (page - index).abs().clamp(
+                                    0.0,
+                                    1.0,
+                                  );
+                                  return Transform.scale(
+                                    scale: 1 - .075 * distance,
+                                    child: Opacity(
+                                      opacity: 1 - .2 * distance,
+                                      child: child,
+                                    ),
+                                  );
+                                },
+                                child: card,
+                              );
+                            },
                           ),
                         ),
                       ),
-                      SizedBox(height: 24 * scale),
+                      SizedBox(height: 16 * scale),
                       Align(
                         child: YatraRefractiveGlass(
                           radius: 30,
                           blur: 1,
                           displacement: 1,
                           fill: const Color(0x18FFFFFF),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 11,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: List.generate(
-                                _categories.length,
-                                (index) => AnimatedContainer(
-                                  duration:
-                                      MediaQuery.disableAnimationsOf(context)
-                                      ? Duration.zero
-                                      : const Duration(milliseconds: 220),
-                                  curve: Curves.easeOutCubic,
-                                  width: index == _selectedPage ? 11 : 9,
-                                  height: index == _selectedPage ? 11 : 9,
-                                  margin: const EdgeInsets.symmetric(
-                                    horizontal: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: index == _selectedPage
-                                        ? Colors.white
-                                        : const Color(0x99EAF2FF),
-                                  ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Previous travel theme',
+                                onPressed: _selectedPage > 0
+                                    ? () => _moveTo(_selectedPage - 1)
+                                    : null,
+                                color: HomeStyle.ink,
+                                icon: const Icon(Icons.chevron_left_rounded),
+                              ),
+                              Semantics(
+                                label:
+                                    'Theme ${_selectedPage + 1} of ${_categories.length}',
+                                child: Row(
+                                  children: List.generate(_categories.length, (
+                                    index,
+                                  ) {
+                                    final selected = index == _selectedPage;
+                                    return AnimatedContainer(
+                                      duration: YCMotion.duration(
+                                        context,
+                                        YCMotion.component,
+                                      ),
+                                      curve: YCMotion.standard,
+                                      width: selected ? 21 : 7,
+                                      height: 7,
+                                      margin: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(5),
+                                        color: selected
+                                            ? HomeStyle.ink
+                                            : const Color(0xCCFFFFFF),
+                                      ),
+                                    );
+                                  }),
                                 ),
                               ),
-                            ),
+                              IconButton(
+                                tooltip: 'Next travel theme',
+                                onPressed:
+                                    _selectedPage < _categories.length - 1
+                                    ? () => _moveTo(_selectedPage + 1)
+                                    : null,
+                                color: HomeStyle.ink,
+                                icon: const Icon(Icons.chevron_right_rounded),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      SizedBox(height: 44 * scale),
+                      SizedBox(height: 34 * scale),
                       Padding(
                         padding: EdgeInsets.symmetric(
                           horizontal: contentPadding,
@@ -266,7 +329,11 @@ class _ExplorePageState extends State<ExplorePage> {
                               style: HomeStyle.text(24 * scale),
                             ),
                             SizedBox(height: 14 * scale),
-                            for (var i = 0; i < popularDestinations.length; i += 2) ...[
+                            for (
+                              var i = 0;
+                              i < popularDestinations.length;
+                              i += 2
+                            ) ...[
                               if (i > 0) SizedBox(height: 20 * scale),
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -281,10 +348,10 @@ class _ExplorePageState extends State<ExplorePage> {
                                       ),
                                       onTap: () =>
                                           widget.onOpenDestination != null
-                                              ? widget.onOpenDestination!(
-                                                  popularDestinations[i].name,
-                                                )
-                                              : widget.onOpenTripCreation(),
+                                          ? widget.onOpenDestination!(
+                                              popularDestinations[i].name,
+                                            )
+                                          : widget.onOpenTripCreation(),
                                       onFavorite: () => widget.onFavorite(
                                         popularDestinations[i].name,
                                       ),
@@ -301,10 +368,10 @@ class _ExplorePageState extends State<ExplorePage> {
                                       ),
                                       onTap: () =>
                                           widget.onOpenDestination != null
-                                              ? widget.onOpenDestination!(
-                                                  popularDestinations[i + 1].name,
-                                                )
-                                              : widget.onOpenTripCreation(),
+                                          ? widget.onOpenDestination!(
+                                              popularDestinations[i + 1].name,
+                                            )
+                                          : widget.onOpenTripCreation(),
                                       onFavorite: () => widget.onFavorite(
                                         popularDestinations[i + 1].name,
                                       ),

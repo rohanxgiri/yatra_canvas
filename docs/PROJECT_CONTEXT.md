@@ -3,6 +3,17 @@
 Last reviewed: 2026-10-15
 Last verified against repository: 2026-10-15
 
+## Current UI direction and offline runtime, 2026-11-26
+
+`[IMPLEMENTED]` YatraCanvas uses its original Flutter UI and UX. The separate
+Stageshow comparison is closed, and the existing design is the baseline for
+future product work. See [the decision](DECISIONS.md#original-yatracanvas-ui-and-ux-2026-11-26).
+
+`[IMPLEMENTED]` Repository code includes local first hybrid discovery, six bundled
+street map regions, and the contextual travel Assistant. `[PARTIAL]` Acceptance
+for the new hosted endpoints and physical Android use is tracked separately.
+See [Phase 8 audit and acceptance](OFFLINE_INTELLIGENCE_PHASE_EIGHT.md).
+
 ## Account library, 2026-11-15
 
 `[IMPLEMENTED]` The application release is now pushed to `main` and Live on Render at

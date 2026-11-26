@@ -1,5 +1,16 @@
 # YatraCanvas architecture
 
+## Offline intelligence phase seven, 2026-11-24
+
+[IMPLEMENTED] Discover passes its current selections and trip days to the
+offline assistant alongside preferences and the itinerary. The assistant
+queries the installed pack, ranks candidate visits and uses recorded
+planner outcomes for explanations. Suggested changes carry an intent and
+can open the existing replan confirmation flow. The local planner computes
+that preview and rejects a reviewed plan that changed before confirmation.
+[PARTIAL] Physical Android tests and authorization of new CityPack content
+remain open. [Phase 7 verification](OFFLINE_INTELLIGENCE_PHASE_SEVEN.md)
+
 ## Offline intelligence phase six, 2026-11-22
 
 [IMPLEMENTED] The CityPack repository validates and hashes installed SQLite files
@@ -926,3 +937,22 @@ An optional method changes unconfirmed suggestions without invalidating a confir
 existing immutable City Lab import and app export pipeline. The previous release is preserved.
 `[PARTIAL]` These lines are approximate coordinate connections. No offline street tiles, road graph,
 turn-by-turn routing or solver parity is added. See [verification](OFFLINE_ROUTE_SEARCH_FIX.md).
+
+## Phase 8 hybrid destination runtime
+
+`[IMPLEMENTED]` Prepared Discover and search read the CityPack and retained SQLite data first.
+The Flutter `HybridCityRepository` resolves the backend city separately, publishes runtime
+changes to the current screen, and keeps failed or slow requests off the foreground path.
+Android validated network events trigger eligible retries. The backend still reports actual
+request outcomes separately. The same gateway keeps prepared trips on device.
+
+`[IMPLEMENTED]` Flutter Map renders either live viewport tiles or bounded OpenStreetMap street
+linework. Markers, the device location, and itinerary lines are separate layers. A map without
+street data still shows its saved places and schematic route. Prepared trips can request a
+provider road route for a planned day and reopen validated cached geometry for the same points.
+The hosted deployment of the new geometry and map catalog contracts is `[UNKNOWN]`.
+
+`[IMPLEMENTED]` The Assistant uses the Phase 7 deterministic engine with account and context
+scoped history on device. Supported place fields can use runtime evidence. Itinerary proposals
+go through the existing local preview and confirmation transaction. See the
+[Phase 8 audit and acceptance](OFFLINE_INTELLIGENCE_PHASE_EIGHT.md).

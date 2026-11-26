@@ -49,7 +49,15 @@ void main() {
         expect(find.byType(PageView), findsOneWidget);
         expect(find.byType(YatraBottomNavigation), findsOneWidget);
         expect(find.byType(BackdropFilter), findsWidgets);
-        expect(find.byType(Tooltip), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(YatraBottomNavigation),
+            matching: find.byType(Tooltip),
+          ),
+          findsNothing,
+        );
+        expect(find.byTooltip('Previous travel theme'), findsOneWidget);
+        expect(find.byTooltip('Next travel theme'), findsOneWidget);
         await tester.tap(
           find.byWidgetPredicate(
             (widget) => widget is HomeAction && widget.label == 'Home',

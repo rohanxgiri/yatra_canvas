@@ -1,0 +1,92 @@
+{
+  "goa": {
+    "bounds": [
+      15.474,
+      73.807,
+      15.507,
+      73.842
+    ],
+    "bytes": 83126,
+    "file": "goa-20261124.json",
+    "initial": false,
+    "license": "ODbL-1.0",
+    "sha256": "4c6d9f54e36da857d2f41f7333bffc306e0f72d8631ad9cf473536eba584bcdb",
+    "source": "https://api.openstreetmap.org/api/0.6/map?bbox=73.807,15.474,73.842,15.507",
+    "version": "20261124"
+  },
+  "jaipur": {
+    "bounds": [
+      26.899,
+      75.808,
+      26.942,
+      75.839
+    ],
+    "bytes": 238196,
+    "file": "jaipur-20261124.json",
+    "initial": true,
+    "license": "ODbL-1.0",
+    "sha256": "cd931e6df6688dc1fecdc9f6a94a34b2271a68772944efb98665a317867bd755",
+    "source": "https://api.openstreetmap.org/api/0.6/map?bbox=75.808,26.899,75.839,26.942",
+    "version": "20261124"
+  },
+  "manali": {
+    "bounds": [
+      32.227,
+      77.155,
+      32.269,
+      77.212
+    ],
+    "bytes": 52331,
+    "file": "manali-20261124.json",
+    "initial": false,
+    "license": "ODbL-1.0",
+    "sha256": "8b3aa117300fde92fd7e90a561f766ba114dddabc4db32f968a192e84176c757",
+    "source": "https://api.openstreetmap.org/api/0.6/map?bbox=77.155,32.227,77.212,32.269",
+    "version": "20261124"
+  },
+  "rishikesh": {
+    "bounds": [
+      30.078,
+      78.284,
+      30.143,
+      78.335
+    ],
+    "bytes": 147287,
+    "file": "rishikesh-20261124.json",
+    "initial": false,
+    "license": "ODbL-1.0",
+    "sha256": "f703493b92c3a02858dd14f3f0052229e33db6b54dfc94ce61608b4b5d7993b5",
+    "source": "https://api.openstreetmap.org/api/0.6/map?bbox=78.284,30.078,78.335,30.143",
+    "version": "20261124"
+  },
+  "udaipur": {
+    "bounds": [
+      24.565,
+      73.674,
+      24.599,
+      73.705
+    ],
+    "bytes": 123328,
+    "file": "udaipur-20261124.json",
+    "initial": true,
+    "license": "ODbL-1.0",
+    "sha256": "126cf77c1799ac05b5ceae976a7d9d03d0a3a628fa2896f552a87ba24c7d9932",
+    "source": "https://api.openstreetmap.org/api/0.6/map?bbox=73.674,24.565,73.705,24.599",
+    "version": "20261124"
+  },
+  "varanasi": {
+    "bounds": [
+      25.29,
+      82.989,
+      25.326,
+      83.02
+    ],
+    "bytes": 244280,
+    "file": "varanasi-20261124.json",
+    "initial": true,
+    "license": "ODbL-1.0",
+    "sha256": "53140f6c125458ff7c78d039bf09a0bf09d1fdaf27093509cd7cd801d5e83979",
+    "source": "https://api.openstreetmap.org/api/0.6/map?bbox=82.989,25.29,83.02,25.326",
+    "version": "20261124"
+  }
+}

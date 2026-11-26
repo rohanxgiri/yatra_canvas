@@ -1,0 +1,38 @@
+{
+  "physical_device": false,
+  "checks": [
+    {
+      "check": "assistant_city_pack",
+      "city": "Jaipur",
+      "result": "pass"
+    },
+    {
+      "check": "assistant_city_pack",
+      "city": "Udaipur",
+      "result": "pass"
+    },
+    {
+      "check": "assistant_city_pack",
+      "city": "Varanasi",
+      "result": "pass"
+    },
+    {
+      "check": "assistant_city_pack",
+      "city": "Goa",
+      "result": "pass"
+    },
+    {
+      "check": "assistant_city_pack",
+      "city": "Manali",
+      "result": "pass"
+    },
+    {
+      "check": "assistant_city_pack",
+      "city": "Rishikesh",
+      "result": "pass"
+    }
+  ],
+  "user": 0,
+  "airplane_mode": true,
+  "error": "Required Android UI label missing: ^Travel assistant$"
+}

@@ -269,6 +269,38 @@ class RouteGeometryService:
     def __init__(self, cache_ttl_minutes: int = 60) -> None:
         self._cache_ttl = timedelta(minutes=cache_ttl_minutes)
         self._cache: dict[str, tuple[datetime, RouteGeometryData]] = {}
+        self._local_inflight = 0
+
+    async def get_local_geometry(
+        self, waypoints: list[RoutePoint], provider: RouteGeometryProvider,
+    ) -> RouteGeometryData:
+        if not 2 <= len(waypoints) <= 30:
+            raise RouteGeometryValidationError("Provide two to thirty waypoints.")
+        for point in waypoints:
+            self._validate_coordinate(point.latitude, point.longitude)
+        if (
+            max(point.latitude for point in waypoints) - min(point.latitude for point in waypoints) > 1
+            or max(point.longitude for point in waypoints) - min(point.longitude for point in waypoints) > 1
+        ):
+            raise RouteGeometryValidationError("Waypoints must be within a city region.")
+        key = f"local:{type(provider).__name__}:{self._cache_key(UUID(int=0), 1, waypoints)}"
+        cached = self._get_cached(key)
+        if cached is not None:
+            return cached
+        if self._local_inflight >= 3:
+            raise RouteGeometryConfigurationError("Road routing is busy.")
+        self._local_inflight += 1
+        try:
+            data = await provider.get_route_geometry(waypoints)
+            if len(data.coordinates) < 2 or len(data.coordinates) > 20000:
+                raise RouteGeometryUnavailableError("Routing provider returned unusable geometry.")
+            local_keys = [candidate for candidate in self._cache if candidate.startswith("local:")]
+            if len(local_keys) >= 128:
+                self._cache.pop(local_keys[0], None)
+            self._set_cached(key, data)
+            return data
+        finally:
+            self._local_inflight -= 1
 
     @staticmethod
     def _validate_coordinate(latitude: float, longitude: float) -> None:

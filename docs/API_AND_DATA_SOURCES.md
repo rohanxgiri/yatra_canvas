@@ -1,5 +1,15 @@
 # APIs and data sources
 
+## Local replan preview, 2026-11-24
+
+[IMPLEMENTED] The Flutter client handles the existing replan preview and apply
+paths locally for offline trip IDs. The preview returns the planner's
+`added_places`, `removed_places` and `moved_places` and an optional
+`local_preview_token`. The Discover confirmation passes that token back to
+local apply. A changed pack or itinerary that alters the reviewed proposal
+returns HTTP 409 before persistence. The hosted FastAPI contract is unchanged.
+[Phase 7 verification](OFFLINE_INTELLIGENCE_PHASE_SEVEN.md)
+
 ## Canonical source identity corroboration, 2026-11-22
 
 [IMPLEMENTED] DataFactory replay accepts a linked OpenStreetMap node, way or
@@ -399,3 +409,29 @@ against [Wikidata Q6124154](https://www.wikidata.org/wiki/Q6124154), revision 25
 Structured data licensing was checked against [Wikidata licensing](https://www.wikidata.org/wiki/Wikidata:Licensing)
 on that date (CC0). The addition has no asserted opening hours or photo. Source evidence and immutable
 release fingerprints are in [the station audit](verification/jaipur-start-station-source.json).
+
+## Phase 8 runtime contracts
+
+`[IMPLEMENTED]` Prepared destinations use existing backend city resolution, recommendations and
+place search. The app excludes device trip IDs from backend recommendations. Local enrichment
+preserves curated values and records provenance on supported received fields. Provider results
+and media remain subject to their existing source terms. The app checks positive Commons media
+for reusable item licenses before persisting downloaded bytes on device.
+
+`[IMPLEMENTED]` `GET /cities/{city_id}/places/{place_id}` returns one active published place.
+It adds available ODbL address and website values and their source URLs. It reuses the existing
+opening hours and photo cache, and schedules eligible image work in the background.
+
+`[IMPLEMENTED]` `GET /offline-maps` returns version and integrity metadata. `GET
+/offline-maps/{city_id}/{version}` serves the matching map data file. `POST /routes/geometry`
+accepts from 2 to 30 ordered points for one day and returns the road geometry and provider
+summaries where supplied. It uses the configured existing routing adapter. The hosted rollout
+of these new paths is `[UNKNOWN]`.
+
+`[IMPLEMENTED]` Offline street linework was projected from bounded raw OpenStreetMap extracts.
+Attribution applies to live maps and offline packages. The public tile endpoint is used for
+interactive viewport rendering. Official policies verified on 2026-11-24.
+[OSM data license](https://www.openstreetmap.org/copyright)
+[OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/)
+[Commons reuse](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia)
+[Geoapify terms](https://www.geoapify.com/terms-and-conditions/)

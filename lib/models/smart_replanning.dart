@@ -91,6 +91,7 @@ class TripReplanPreview {
     required this.breaks,
     required this.conflicts,
     this.unscheduledPlaces = const [],
+    this.localPreviewToken,
   });
 
   final String tripId;
@@ -104,6 +105,7 @@ class TripReplanPreview {
   final List<ItineraryBreak> breaks;
   final List<String> conflicts;
   final List<UnscheduledRoutePlace> unscheduledPlaces;
+  final String? localPreviewToken;
 
   factory TripReplanPreview.fromJson(Map<String, dynamic> json) {
     final added =
@@ -143,6 +145,7 @@ class TripReplanPreview {
           .map((b) => ItineraryBreak.fromJson(b as Map<String, dynamic>))
           .toList(growable: false),
       conflicts: conflictsJson,
+      localPreviewToken: json['local_preview_token'] as String?,
       unscheduledPlaces: (json['unscheduled_places'] as List<dynamic>? ?? [])
           .map((p) => UnscheduledRoutePlace.fromJson(p as Map<String, dynamic>))
           .toList(growable: false),

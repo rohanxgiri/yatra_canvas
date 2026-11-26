@@ -369,6 +369,7 @@ class _DestinationSelectionScreenState
                                         tripPurposes: {..._draft.purposes},
                                         routeStartReady: hasStart,
                                         durationDays: _draft.durationDays,
+                                        budget: _draft.budget,
                                         startLocation: hasStart
                                             ? TripStartLocation(
                                                 tripId: _draft.tripId ?? '',

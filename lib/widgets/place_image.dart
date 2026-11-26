@@ -1,9 +1,13 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+
+import 'dart:io';
 
 import '../models/place_image.dart';
 import '../utils/place_image_fallbacks.dart';
 import '../services/city_pack_repository.dart';
+import '../services/persistent_place_images.dart';
 
 class PlaceImage extends StatelessWidget {
   const PlaceImage({
@@ -110,6 +114,22 @@ class PlaceImage extends StatelessWidget {
             _ImageAttribution(attribution: attribution),
         ],
       );
+    } else if (!kIsWeb && PersistentPlaceImages.canStore(resolved)) {
+      content = _LicensedPlaceImage(
+        key: ValueKey(remoteUrl),
+        image: resolved!,
+        fit: fit,
+        attribution: showAttribution
+            ? [
+                resolved.author,
+                resolved.license,
+              ].whereType<String>().join(' · ')
+            : null,
+        fallback: fallback(
+          key: const Key('place_image_state_error'),
+          showUnavailableLabel: true,
+        ),
+      );
     } else if (remoteUrl != null) {
       content = CachedNetworkImage(
         key: const Key('place_image_remote'),
@@ -161,6 +181,53 @@ class PlaceImage extends StatelessWidget {
       child: ClipRRect(borderRadius: borderRadius, child: content),
     );
   }
+}
+
+class _LicensedPlaceImage extends StatefulWidget {
+  const _LicensedPlaceImage({
+    super.key,
+    required this.image,
+    required this.fit,
+    required this.attribution,
+    required this.fallback,
+  });
+  final PlaceImageData image;
+  final BoxFit fit;
+  final String? attribution;
+  final Widget fallback;
+
+  @override
+  State<_LicensedPlaceImage> createState() => _LicensedPlaceImageState();
+}
+
+class _LicensedPlaceImageState extends State<_LicensedPlaceImage> {
+  late final Future<File?> _file = PersistentPlaceImages.shared.get(
+    widget.image,
+  );
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<File?>(
+    future: _file,
+    builder: (context, snapshot) {
+      final file = snapshot.data;
+      if (file == null) return widget.fallback;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.file(
+            file,
+            fit: widget.fit,
+            cacheWidth: 900,
+            key: const Key('place_image_state_success'),
+            errorBuilder: (_, _, _) => widget.fallback,
+          ),
+          if (widget.attribution case final attribution?
+              when attribution.isNotEmpty)
+            _ImageAttribution(attribution: attribution),
+        ],
+      );
+    },
+  );
 }
 
 class _LocalPlaceFallback extends StatelessWidget {

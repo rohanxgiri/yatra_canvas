@@ -54,17 +54,19 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      final navigation = find.byType(YatraBottomNavigation);
+      expect(
+        tester.widget<YatraBottomNavigation>(navigation).onLightSurface,
+        isFalse,
+      );
       expect(find.text('Mekur'), findsNothing);
       await tester.tap(action('Saved'));
       await tester.pumpAndSettle();
       expect(find.byType(SavedScreen), findsOneWidget);
-      expect(find.byType(YatraBottomNavigation), findsOneWidget);
-      expect(
-        tester
-            .widget<YatraBottomNavigation>(find.byType(YatraBottomNavigation))
-            .currentIndex,
-        3,
-      );
+      expect(navigation, findsOneWidget);
+      final savedNavigation = tester.widget<YatraBottomNavigation>(navigation);
+      expect(savedNavigation.currentIndex, 3);
+      expect(savedNavigation.onLightSurface, isTrue);
       expect(tester.takeException(), isNull);
       await tester.ensureVisible(find.text('Back to exploring'));
       await tester.pumpAndSettle();
@@ -74,6 +76,10 @@ void main() {
       await tester.tap(action('Profile'));
       await tester.pumpAndSettle();
       expect(find.byType(ProfileScreen), findsOneWidget);
+      expect(
+        tester.widget<YatraBottomNavigation>(navigation).onLightSurface,
+        isTrue,
+      );
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('profile-saved-count')),
         180,
@@ -92,6 +98,20 @@ void main() {
       await tester.drag(find.byType(Scrollable).first, const Offset(0, 800));
       await tester.pumpAndSettle();
       expect(find.text('Ananya'), findsOneWidget);
+      await Scrollable.ensureVisible(
+        tester.element(find.text('Saved Destinations')),
+        alignment: .5,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Saved Destinations'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SavedScreen), findsOneWidget);
+      expect(
+        tester
+            .widget<YatraBottomNavigation>(find.byType(YatraBottomNavigation))
+            .currentIndex,
+        3,
+      );
       await tester.tap(action('Home'));
       await tester.pumpAndSettle();
       expect(find.text('Ananya'), findsOneWidget);

@@ -12,6 +12,7 @@ import 'package:yatra_canvas/models/saved_place.dart';
 import 'package:yatra_canvas/services/trip_service.dart';
 import 'package:yatra_canvas/services/saved_place_service.dart';
 import 'package:yatra_canvas/screens/home/widgets/home_style.dart';
+import 'package:yatra_canvas/screens/home/widgets/home_destination_card.dart';
 import 'package:yatra_canvas/widgets/selection_chip.dart';
 
 class _SummaryTrips extends TripService {
@@ -83,6 +84,61 @@ void main() {
       find.widgetWithText(SelectionChip, 'Ongoing'),
     );
     expect(chip.selected, isTrue);
+  });
+
+  testWidgets('saved collection retains destinations without bundled artwork', (
+    tester,
+  ) async {
+    final favorites = {'Jaipur', 'Goa', 'Kochi'};
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: SavedScreen(favorites: favorites, onFavorite: favorites.remove),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('3 destinations in your collection'), findsOneWidget);
+    final unknown = find.byKey(const ValueKey('Kochi'));
+    expect(tester.widget<HomeDestinationCard>(unknown).image, isNull);
+    await tester.ensureVisible(unknown);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) => widget is HomeAction && widget.label == 'Favorite Kochi',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2 destinations in your collection'), findsOneWidget);
+    expect(find.text('Kochi'), findsNothing);
+  });
+
+  testWidgets('signed-in profile shows identity and account controls', (
+    tester,
+  ) async {
+    final session = YatraSession.instance;
+    session.markSignedIn(
+      email: 'traveller@example.test',
+      displayName: 'Ananya Rao',
+    );
+    addTearDown(session.enterAsGuest);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: ProfileScreen(favorites: const {}, onFavorite: (_) {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Ananya Rao'), findsOneWidget);
+    expect(find.text('traveller@example.test'), findsOneWidget);
+    expect(find.byTooltip('Edit profile'), findsOneWidget);
+    expect(find.text('Create account'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Sign out'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Sign out'), findsOneWidget);
   });
   tearDown(() {
     YatraSession.instance.clearRecentTrips();

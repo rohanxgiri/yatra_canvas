@@ -19,6 +19,44 @@ abstract final class YCMotion {
       MediaQuery.disableAnimationsOf(context) ? Duration.zero : value;
 }
 
+/// Reveals the active content without keeping the previous controls mounted.
+/// Give it a new key when the content represents a new state or destination.
+class YCContentEntrance extends StatelessWidget {
+  const YCContentEntrance({
+    required this.child,
+    this.enabled = true,
+    this.initialOpacity = .78,
+    this.travel = 6,
+    super.key,
+  });
+
+  final Widget child;
+  final bool enabled;
+  final double initialOpacity;
+  final double travel;
+
+  @override
+  Widget build(BuildContext context) {
+    final animate = enabled && !MediaQuery.disableAnimationsOf(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: animate ? 0 : 1, end: 1),
+      duration: animate ? YCMotion.component : Duration.zero,
+      curve: YCMotion.standard,
+      child: child,
+      builder: (context, progress, child) {
+        final value = animate ? progress : 1.0;
+        return Opacity(
+          opacity: initialOpacity + (1 - initialOpacity) * value,
+          child: Transform.translate(
+            offset: Offset(0, travel * (1 - value)),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// A restrained fade-and-travel transition used by ordinary app navigation.
 class YCPageTransitionsBuilder extends PageTransitionsBuilder {
   const YCPageTransitionsBuilder();

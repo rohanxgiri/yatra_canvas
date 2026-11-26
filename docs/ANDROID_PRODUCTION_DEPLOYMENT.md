@@ -332,3 +332,17 @@ test failure remains. Pending checks must not be inferred from automated passes.
 Overall status: **PARTIALLY READY, REMAINING ISSUES**. The built/installed regular APK's guest
 online/offline flows are usable for physical testing. Newer hosted optional auth/admin contracts,
 full production catalog/security verification and the remaining device scenarios above remain open.
+
+## Phase 8 internal Android release
+
+`[IMPLEMENTED]` The regular APK enables the travel assistant by default. The build script keeps
+the existing development signing identity and supports `-EnableTestDiagnostics` for acceptance
+builds. The APK includes verified street map packages for all six CityPack regions.
+
+`[PARTIAL]` The hosted rollout of the new place detail, map catalog and road geometry endpoints
+has separate acceptance. The APK checksum, emulator evidence and physical checklist are in
+the [Phase 8 audit and acceptance](OFFLINE_INTELLIGENCE_PHASE_EIGHT.md).
+
+The GitHub source checkpoint uses `[skip render]` to keep automatic deployment separate
+from source publication. Render's skip syntax was verified on 2026-11-26.
+[Render deployment documentation](https://render.com/docs/deploys#skipping-an-auto-deploy)

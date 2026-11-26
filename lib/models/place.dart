@@ -136,6 +136,8 @@ class Place {
     this.image,
     this.description,
     this.website,
+    this.address,
+    this.recommendedVisitMinutes,
     this.hoursVerification = 'UNKNOWN',
     this.packVersion,
     this.baseSource = 'api',
@@ -162,6 +164,8 @@ class Place {
   final PlaceImageData? image;
   final String? description;
   final String? website;
+  final String? address;
+  final int? recommendedVisitMinutes;
   final String hoursVerification;
   final String? packVersion;
   final String baseSource;
@@ -266,6 +270,8 @@ class Place {
           : null,
       description: json['description'] as String?,
       website: json['website'] as String?,
+      address: json['address'] as String?,
+      recommendedVisitMinutes: json['recommended_visit_minutes'] as int?,
       hoursVerification: json['hours_verification'] as String? ?? 'UNKNOWN',
       packVersion: json['pack_version'] as String?,
       baseSource: json['base_source'] as String? ?? 'api',
@@ -296,6 +302,8 @@ class Place {
     'image': image?.toJson(),
     'description': description,
     'website': website,
+    'address': address,
+    'recommended_visit_minutes': recommendedVisitMinutes,
     'hours_verification': hoursVerification,
     'pack_version': packVersion,
     'base_source': baseSource,

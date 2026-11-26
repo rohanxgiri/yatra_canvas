@@ -14,6 +14,9 @@ import '../../models/saved_place.dart';
 import '../../models/trip_start_location.dart';
 import '../../services/place_service.dart';
 import '../../services/city_pack_repository.dart';
+import '../../config/api_config.dart';
+import '../../services/hybrid_city_repository.dart';
+import '../../services/internet_connectivity.dart';
 import '../../services/offline_travel_assistant.dart';
 import '../../services/place_image_prefetch_service.dart';
 import '../../services/recommendation_cache.dart';
@@ -39,6 +42,7 @@ import '../../widgets/yc_skeleton.dart';
 import '../trip_map/trip_map_screen.dart';
 import 'widgets/weather_advisory_card.dart';
 import 'widgets/offline_assistant_sheet.dart';
+import '../../services/offline_trip_context.dart';
 
 enum _RecommendationDataState { cold, cached, partial, complete }
 
@@ -63,6 +67,7 @@ class PlaceDiscoveryScreen extends StatefulWidget {
     this.tripPurposes = const <String>{},
     this.routeStartReady,
     this.durationDays,
+    this.budget,
     this.startLocation,
     this.recommendationService,
     this.savedPlaceService,
@@ -84,6 +89,7 @@ class PlaceDiscoveryScreen extends StatefulWidget {
   final Set<String> tripPurposes;
   final bool? routeStartReady;
   final int? durationDays;
+  final String? budget;
   final TripStartLocation? startLocation;
   final RecommendationService? recommendationService;
   final SavedPlaceService? savedPlaceService;
@@ -157,6 +163,10 @@ class _PlaceDiscoveryScreenState extends State<PlaceDiscoveryScreen>
   Timer? _emptyRefreshTimer;
   int _emptyRefreshPollCount = 0;
   bool _appIsActive = true;
+  bool _preparedCity = false;
+  Timer? _hybridRetry;
+  StreamSubscription<bool>? _internetSubscription;
+  bool? _internetAvailable;
 
   // Manual place search state
   final TextEditingController _searchController = TextEditingController();
@@ -196,6 +206,9 @@ class _PlaceDiscoveryScreenState extends State<PlaceDiscoveryScreen>
     _recommendationCache = widget.recommendationCache ?? RecommendationCache();
     _ownsTripService = widget.tripService == null;
     _tripService = widget.tripService ?? TripService();
+    if (_ownsRecommendationService && !kIsWeb && widget.city.id != null) {
+      unawaited(_listenForEnrichment(widget.city.id!));
+    }
     if (_tripId != null) {
       _loadSavedPlaces();
       _loadWeatherAdvisories();
@@ -243,15 +256,22 @@ class _PlaceDiscoveryScreenState extends State<PlaceDiscoveryScreen>
     return categories;
   }
 
-  Set<PlaceCategory> get _effectiveCategories => {
-    ..._purposeCategories,
-    ..._refinementCategories,
-  };
+  Set<PlaceCategory> get _effectiveCategories =>
+      _preparedCity &&
+          _purposeCategories.isEmpty &&
+          _refinementCategories.isEmpty
+      ? PlaceCategory.values.toSet()
+      : {..._purposeCategories, ..._refinementCategories};
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_internetSubscription?.cancel());
     _emptyRefreshTimer?.cancel();
+    _hybridRetry?.cancel();
+    CityPackRepository.shared.runtimeChanges.removeListener(
+      _onRuntimePlacesChanged,
+    );
     _searchDebounceTimer?.cancel();
     _searchController.dispose();
     if (_ownsPlaceService) _placeService.close();
@@ -269,10 +289,126 @@ class _PlaceDiscoveryScreenState extends State<PlaceDiscoveryScreen>
     _appIsActive = state == AppLifecycleState.resumed;
     if (!_appIsActive) {
       _emptyRefreshTimer?.cancel();
+      _hybridRetry?.cancel();
       return;
     }
+    if (_preparedCity) _startHybridRetry();
     if (_recommendations.isEmpty && _recommendationRefreshState.isActive) {
       _scheduleEmptyRefreshPoll(_requestGeneration);
+    }
+  }
+
+  Future<void> _listenForEnrichment(String cityId) async {
+    if (!await CityPackRepository.shared.hasCityPack(cityId) || !mounted) {
+      return;
+    }
+    setState(() => _preparedCity = true);
+    CityPackRepository.shared.runtimeChanges.addListener(
+      _onRuntimePlacesChanged,
+    );
+    _internetSubscription = InternetConnectivity.changes.listen((available) {
+      if (!mounted || _internetAvailable == available) return;
+      final reconnect = _internetAvailable == false && available;
+      setState(() => _internetAvailable = available);
+      if (reconnect && _appIsActive) {
+        HybridCityRepository.shared.retryAfterReconnect();
+        _refreshHybrid();
+      }
+    }, onError: (Object _) {});
+    if (_appIsActive) _startHybridRetry();
+    if (!_hasRequested && _purposeCategories.isEmpty) {
+      unawaited(_loadRecommendations());
+    }
+  }
+
+  void _startHybridRetry() {
+    _hybridRetry?.cancel();
+    _refreshHybrid();
+    _hybridRetry = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _refreshHybrid(),
+    );
+  }
+
+  Iterable<String> get _hybridCategories => _activeCategoryFilter == null
+      ? _effectiveCategories.map((category) => category.apiValue)
+      : [_activeCategoryFilter!.apiValue];
+
+  void _refreshHybrid() {
+    final cityId = widget.city.id;
+    if (cityId == null) return;
+    final repository = HybridCityRepository.shared;
+    if (_hasRequested) {
+      unawaited(
+        repository.refresh(ApiConfig.baseUrl, cityId, {
+          'categories': _hybridCategories.toList(),
+          'category_filter': _activeCategoryFilter?.apiValue,
+          'purposes': widget.tripPurposes.toList(),
+          'interests': _refinementCategories
+              .map((category) => category.apiValue)
+              .toList(),
+        }, requestId: _requestId),
+      );
+    }
+    final query = _searchController.text.trim();
+    if (_isSearchOpen && query.isNotEmpty) {
+      unawaited(repository.search(ApiConfig.baseUrl, cityId, query));
+    }
+  }
+
+  void _onRuntimePlacesChanged() {
+    final cityId = widget.city.id;
+    if (cityId != null &&
+        CityPackRepository.shared.runtimeChanges.value == cityId) {
+      unawaited(_readRuntimePlaces(cityId));
+    }
+  }
+
+  Future<void> _readRuntimePlaces(String cityId) async {
+    final generation = _requestGeneration;
+    final query = _searchController.text.trim();
+    final repository = HybridCityRepository.shared;
+    try {
+      if (_hasRequested && _hybridCategories.isNotEmpty) {
+        final snapshot = await repository.recommendations(
+          cityId,
+          _hybridCategories,
+          limit: 10,
+        );
+        if (!mounted || generation != _requestGeneration) return;
+        final updated = snapshot.places
+            .map(
+              (place) => Recommendation.fromJson(
+                HybridCityRepository.recommendationRow(place),
+              ),
+            )
+            .toList();
+        setState(
+          () => _recommendations = _mergeRecommendations(
+            _recommendations,
+            updated,
+          ),
+        );
+      }
+      if (_isSearchOpen && query.isNotEmpty) {
+        final places = await repository.searchLocal(cityId, query, 10);
+        if (!mounted ||
+            !_isSearchOpen ||
+            _searchController.text.trim() != query) {
+          return;
+        }
+        setState(
+          () => _searchResults = places
+              .map(
+                (place) => PlaceSearchResult.fromJson(
+                  HybridCityRepository.searchRow(place),
+                ),
+              )
+              .toList(),
+        );
+      }
+    } on Object {
+      // Existing visible data stays available if a cache refresh fails.
     }
   }
 
@@ -1044,15 +1180,19 @@ class _PlaceDiscoveryScreenState extends State<PlaceDiscoveryScreen>
     }
   }
 
-  Future<void> _showReplanPreviewDialog() async {
+  Future<void> _showReplanPreviewDialog({OfflineTripChange? change}) async {
     final tripId = _tripId;
     if (tripId == null) return;
     setState(() => _isLoadingReplanPreview = true);
 
     try {
-      final preview = await _smartReplanningService.getReplanPreview(tripId);
+      final preview = await _smartReplanningService.getReplanPreview(
+        tripId,
+        change: change,
+      );
       if (!mounted) return;
       setState(() => _isLoadingReplanPreview = false);
+      if (preview.tripId != _tripId) return;
 
       await showDialog<void>(
         context: context,
@@ -1196,9 +1336,12 @@ class _PlaceDiscoveryScreenState extends State<PlaceDiscoveryScreen>
             FilledButton(
               onPressed: () async {
                 Navigator.of(dialogCtx).pop();
+                if (_tripId != tripId) return;
                 try {
                   final applied = await _smartReplanningService.applyReplan(
                     tripId,
+                    localPreviewToken: preview.localPreviewToken,
+                    change: change,
                   );
                   if (!mounted) return;
                   setState(() {
@@ -1206,6 +1349,7 @@ class _PlaceDiscoveryScreenState extends State<PlaceDiscoveryScreen>
                     _replanImpact = null;
                   });
                   _showSavedMessage('New itinerary applied.');
+                  if (change != null) _loadSavedPlaces();
                   _loadWeatherAdvisories();
                 } catch (e) {
                   _showSavedMessage(
@@ -1363,13 +1507,13 @@ class _PlaceDiscoveryScreenState extends State<PlaceDiscoveryScreen>
     });
     try {
       final results = await _placeService.searchPlaces(cityId, query);
-      if (!mounted) return;
+      if (!mounted || _searchController.text.trim() != query) return;
       setState(() {
         _searchResults = results;
         _isSearching = false;
       });
     } on Object catch (error) {
-      if (!mounted) return;
+      if (!mounted || _searchController.text.trim() != query) return;
       setState(() {
         _isSearching = false;
         _searchError = error is PlaceServiceException
@@ -1735,8 +1879,22 @@ class _PlaceDiscoveryScreenState extends State<PlaceDiscoveryScreen>
                         context,
                         cityId: assistantCityId,
                         cityName: widget.city.name,
+                        tripId: _tripId,
                         preferences: _effectiveCategories,
                         itinerary: _optimizedRoute,
+                        trip: OfflineTripContext(
+                          days: _tripDays,
+                          selections: _savedPlaces,
+                          startLocation: widget.startLocation,
+                          budget: widget.budget,
+                        ),
+                        reviewReplan: _tripId == null
+                            ? null
+                            : _showReplanPreviewDialog,
+                        reviewChange: _tripId?.startsWith('offline_') == true
+                            ? (change) =>
+                                  _showReplanPreviewDialog(change: change)
+                            : null,
                       ),
                     )
                   : const SizedBox.shrink(),
@@ -1872,10 +2030,7 @@ class _PlaceDiscoveryScreenState extends State<PlaceDiscoveryScreen>
                   ),
                 ],
                 const SizedBox(height: 22),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  child: _buildResults(),
-                ),
+                _buildAnimatedResults(),
                 const SizedBox(height: 24),
                 _buildSavedPlacesSection(),
                 const SizedBox(height: 12),
@@ -2264,6 +2419,7 @@ class _PlaceDiscoveryScreenState extends State<PlaceDiscoveryScreen>
                       YCRoutes.detail<void>(
                         builder: (_) => TripMapScreen(
                           tripId: _tripId!,
+                          cityId: widget.city.id,
                           initialStartLocation: widget.startLocation,
                           initialSavedPlaces: _savedPlaces,
                           initialOptimizedRoute: _optimizedRoute,
@@ -2288,6 +2444,11 @@ class _PlaceDiscoveryScreenState extends State<PlaceDiscoveryScreen>
         ],
       ),
     );
+  }
+
+  Widget _buildAnimatedResults() {
+    final results = _buildResults();
+    return YCContentEntrance(key: ValueKey(results.key), child: results);
   }
 
   Widget _buildResults() {
@@ -2339,6 +2500,34 @@ class _PlaceDiscoveryScreenState extends State<PlaceDiscoveryScreen>
         key: const ValueKey('ranked-recommendations'),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (_preparedCity)
+            ValueListenableBuilder(
+              valueListenable: HybridCityRepository.shared.status,
+              builder: (context, states, _) {
+                final label = _internetAvailable == false
+                    ? 'Offline · showing places on this device'
+                    : switch (states[widget.city.id]) {
+                        CitySyncState.checking || CitySyncState.updating =>
+                          'Checking for more places online…',
+                        CitySyncState.slow =>
+                          'Online updates are taking longer than usual',
+                        CitySyncState.unreachable =>
+                          'YatraCanvas is temporarily unreachable',
+                        CitySyncState.providerUnavailable =>
+                          'Some online updates are unavailable',
+                        _ => null,
+                      };
+                return label == null
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(label, style: AppTextStyles.bodyMuted),
+                        ),
+                      );
+              },
+            ),
           if (_recommendationRefreshState.isActive ||
               _recommendationRefreshState ==
                   RecommendationRefreshState.refreshFailed) ...[
@@ -2372,110 +2561,177 @@ class _PlaceDiscoveryScreenState extends State<PlaceDiscoveryScreen>
                 final summary = _placeSummary(recommendation);
                 return PlaceCard(
                   placeId: recommendation.id,
-                  onTap: () => showModalBottomSheet<void>(
-                    context: context,
-                    isScrollControlled: true,
-                    showDragHandle: true,
-                    builder: (sheetContext) => SafeArea(
-                      top: false,
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            AspectRatio(
-                              aspectRatio: 4 / 3,
-                              child: PlaceImage(
-                                placeId: recommendation.id,
-                                name: recommendation.name,
-                                image: recommendation.image,
-                                cityName: widget.city.name,
-                                normalizedCategory:
-                                    recommendation.normalizedCategory,
-                                rawCategory: recommendation.category,
-                                borderRadius: BorderRadius.circular(18),
-                                showAttribution: true,
-                              ),
+                  onTap: () {
+                    final cityId = widget.city.id;
+                    if (_preparedCity &&
+                        cityId != null &&
+                        _internetAvailable != false) {
+                      unawaited(
+                        HybridCityRepository.shared.enrichPlace(
+                          ApiConfig.baseUrl,
+                          cityId,
+                          recommendation.id,
+                          recommendation.name,
+                        ),
+                      );
+                    }
+                    showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      useSafeArea: true,
+                      showDragHandle: true,
+                      sheetAnimationStyle:
+                          MediaQuery.disableAnimationsOf(context)
+                          ? AnimationStyle.noAnimation
+                          : const AnimationStyle(
+                              duration: YCMotion.navigation,
+                              reverseDuration: YCMotion.component,
                             ),
-                            const SizedBox(height: 18),
-                            Text(
-                              recommendation.name,
-                              style: AppTextStyles.pageTitle,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              _categoryLabel(recommendation.category),
-                              style: AppTextStyles.label,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              _matchDescription(recommendation),
-                              style: AppTextStyles.bodyLarge,
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'About this place',
-                              style: AppTextStyles.label,
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              summary ?? 'Summary unavailable for this place.',
-                              style: summary == null
-                                  ? AppTextStyles.bodyMuted
-                                  : AppTextStyles.body,
-                            ),
-                            if (offlineAssistantEnabled &&
-                                !kIsWeb &&
-                                recommendation.placeDetails?.baseSource ==
-                                    'city_pack' &&
-                                widget.city.id != null)
-                              TextButton.icon(
-                                onPressed: () => showOfflineAssistant(
-                                  sheetContext,
-                                  cityId: widget.city.id!,
-                                  cityName: widget.city.name,
+                      builder: (sheetContext) => SafeArea(
+                        top: false,
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AspectRatio(
+                                aspectRatio: 4 / 3,
+                                child: PlaceImage(
                                   placeId: recommendation.id,
-                                  placeName: recommendation.name,
-                                  preferences: _effectiveCategories,
-                                  itinerary: _optimizedRoute,
+                                  name: recommendation.name,
+                                  image: recommendation.image,
+                                  cityName: widget.city.name,
+                                  normalizedCategory:
+                                      recommendation.normalizedCategory,
+                                  rawCategory: recommendation.category,
+                                  borderRadius: BorderRadius.circular(18),
+                                  showAttribution: true,
                                 ),
-                                icon: const Icon(
-                                  Icons.question_answer_outlined,
-                                ),
-                                label: const Text('Ask about this place'),
                               ),
-                            const SizedBox(height: 12),
-                            Text(
-                              _recommendationMeta(recommendation),
-                              style: AppTextStyles.bodyMuted,
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              recommendation.placeDetails == null
-                                  ? 'Opening hours have not been provided for this recommendation.'
-                                  : recommendation
-                                            .placeDetails!
-                                            .rawOpeningHours
-                                            ?.isNotEmpty ==
-                                        true
-                                  ? 'Opening hours${recommendation.placeDetails!.hoursVerification == 'VERIFIED' ? '' : ' (unverified)'}: ${recommendation.placeDetails!.rawOpeningHours}'
-                                  : 'Opening hours unavailable. Check before visiting.',
-                              style: AppTextStyles.bodyMuted,
-                            ),
-                            if (kDebugMode &&
-                                recommendation.placeDetails != null) ...[
+                              const SizedBox(height: 18),
+                              Text(
+                                recommendation.name,
+                                style: AppTextStyles.pageTitle,
+                              ),
                               const SizedBox(height: 12),
-                              SelectableText(
-                                'place_id: ${recommendation.id}\ncity_id: ${widget.city.id}\npack: ${recommendation.placeDetails!.packVersion}\nhours: ${recommendation.placeDetails!.hoursVerification}',
-                                style: AppTextStyles.caption,
+                              Text(
+                                _categoryLabel(recommendation.category),
+                                style: AppTextStyles.label,
                               ),
+                              const SizedBox(height: 12),
+                              Text(
+                                _matchDescription(recommendation),
+                                style: AppTextStyles.bodyLarge,
+                              ),
+                              const SizedBox(height: 12),
+                              const Text(
+                                'About this place',
+                                style: AppTextStyles.label,
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                summary ??
+                                    'Summary unavailable for this place.',
+                                style: summary == null
+                                    ? AppTextStyles.bodyMuted
+                                    : AppTextStyles.body,
+                              ),
+                              if (recommendation.placeDetails?.address
+                                  case final address?
+                                  when address.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Text(address, style: AppTextStyles.bodyMuted),
+                              ],
+                              if (recommendation.placeDetails?.website
+                                  case final website?
+                                  when website.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                SelectableText(
+                                  website,
+                                  style: AppTextStyles.bodyMuted,
+                                ),
+                              ],
+                              if (recommendation
+                                      .placeDetails
+                                      ?.recommendedVisitMinutes
+                                  case final duration? when duration > 0) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Suggested visit · $duration min',
+                                  style: AppTextStyles.bodyMuted,
+                                ),
+                              ],
+                              if (offlineAssistantEnabled &&
+                                  !kIsWeb &&
+                                  (recommendation.placeDetails?.baseSource ==
+                                          'city_pack' ||
+                                      recommendation.placeDetails?.baseSource ==
+                                          'runtime_api') &&
+                                  widget.city.id != null)
+                                TextButton.icon(
+                                  onPressed: () => showOfflineAssistant(
+                                    sheetContext,
+                                    cityId: widget.city.id!,
+                                    cityName: widget.city.name,
+                                    tripId: _tripId,
+                                    placeId: recommendation.id,
+                                    placeName: recommendation.name,
+                                    preferences: _effectiveCategories,
+                                    itinerary: _optimizedRoute,
+                                    trip: OfflineTripContext(
+                                      days: _tripDays,
+                                      selections: _savedPlaces,
+                                      startLocation: widget.startLocation,
+                                      budget: widget.budget,
+                                    ),
+                                    reviewReplan: _tripId == null
+                                        ? null
+                                        : _showReplanPreviewDialog,
+                                    reviewChange:
+                                        _tripId?.startsWith('offline_') == true
+                                        ? (change) => _showReplanPreviewDialog(
+                                            change: change,
+                                          )
+                                        : null,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.question_answer_outlined,
+                                  ),
+                                  label: const Text('Ask about this place'),
+                                ),
+                              const SizedBox(height: 12),
+                              Text(
+                                _recommendationMeta(recommendation),
+                                style: AppTextStyles.bodyMuted,
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                recommendation.placeDetails == null
+                                    ? 'Opening hours have not been provided for this recommendation.'
+                                    : recommendation
+                                              .placeDetails!
+                                              .rawOpeningHours
+                                              ?.isNotEmpty ==
+                                          true
+                                    ? 'Opening hours${recommendation.placeDetails!.hoursVerification == 'VERIFIED' ? '' : ' (unverified)'}: ${recommendation.placeDetails!.rawOpeningHours}'
+                                    : 'Opening hours unavailable. Check before visiting.',
+                                style: AppTextStyles.bodyMuted,
+                              ),
+                              if (kDebugMode &&
+                                  recommendation.placeDetails != null) ...[
+                                const SizedBox(height: 12),
+                                SelectableText(
+                                  'place_id: ${recommendation.id}\ncity_id: ${widget.city.id}\npack: ${recommendation.placeDetails!.packVersion}\nhours: ${recommendation.placeDetails!.hoursVerification}',
+                                  style: AppTextStyles.caption,
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
                   name: recommendation.name,
                   cityName: widget.city.name,
                   category: _categoryLabel(recommendation.category),
@@ -3557,16 +3813,12 @@ class _ItineraryDaySwitcherState extends State<_ItineraryDaySwitcher> {
           ),
         ),
         const SizedBox(height: 22),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 240),
-          switchInCurve: Curves.easeOutCubic,
-          child: KeyedSubtree(
-            key: ValueKey(_selectedDay),
-            child: widget.dayBuilder(
-              _selectedDay,
-              places,
-              _tripDay(_selectedDay),
-            ),
+        YCContentEntrance(
+          key: ValueKey(_selectedDay),
+          child: widget.dayBuilder(
+            _selectedDay,
+            places,
+            _tripDay(_selectedDay),
           ),
         ),
       ],

@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+
+import 'offline_data_screen.dart';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:geolocator/geolocator.dart';
 
+import '../../data/popular_destinations.dart';
 import '../../models/trip_draft.dart';
 import '../../models/trip_day.dart';
 import '../../models/saved_place.dart';
@@ -15,13 +19,14 @@ import '../../services/saved_place_service.dart';
 import '../../services/local_first_client.dart';
 import '../../theme/yc_motion.dart';
 import '../../theme/yc_style.dart';
+import '../../widgets/yc_pressable.dart';
 import '../../widgets/yc_scaffold.dart';
 import '../../widgets/selection_chip.dart';
 import '../../widgets/place_card.dart';
 import '../auth/account_entry_screen.dart';
 import 'edit_profile_screen.dart';
 import '../home/widgets/home_destination_card.dart';
-import '../home/widgets/yatra_refractive_glass.dart';
+import '../home/widgets/home_style.dart';
 import '../create_trip/destination_selection_screen.dart';
 import '../create_trip/plan_days_screen.dart';
 import '../place_discovery/place_discovery_screen.dart';
@@ -39,571 +44,584 @@ class ProfileScreen extends StatefulWidget {
     required this.favorites,
     required this.onFavorite,
     this.embedded = false,
+    this.onOpenSaved,
     super.key,
   });
+
   final Set<String> favorites;
   final ValueChanged<String> onFavorite;
   final bool embedded;
+  final VoidCallback? onOpenSaved;
+
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _entryController;
-  late final Animation<double> _fade;
-  late final Animation<Offset> _slide;
+class _ProfileScreenState extends State<ProfileScreen> {
+  void _openAccountEntry({bool signup = false}) => Navigator.of(context).push(
+    YCRoutes.standard<void>(builder: (_) => AccountEntryScreen(signup: signup)),
+  );
 
-  Set<String> get favorites => widget.favorites;
-  void onFavorite(String name) {
-    widget.onFavorite(name);
-    setState(() {});
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _entryController = AnimationController(
-      vsync: this,
-      duration: YCMotion.navigation,
-    );
-    final curved = CurvedAnimation(
-      parent: _entryController,
-      curve: YCMotion.standard,
-    );
-    _fade = curved;
-    _slide = Tween<Offset>(
-      begin: const Offset(0, 0.04),
-      end: Offset.zero,
-    ).animate(curved);
-    _entryController.forward();
-  }
-
-  @override
-  void dispose() {
-    _entryController.dispose();
-    super.dispose();
-  }
-
-  void _openAccountEntry({bool signup = false}) {
-    Navigator.of(context).push(
-      YCRoutes.standard<void>(
-        builder: (_) => AccountEntryScreen(signup: signup),
+  void _openSaved() {
+    if (widget.onOpenSaved case final open?) {
+      open();
+      return;
+    }
+    _open(
+      context,
+      SavedScreen(
+        favorites: widget.favorites,
+        onFavorite: (name) => setState(() => widget.onFavorite(name)),
       ),
     );
   }
 
-  void _signOut() {
-    AuthController.instance.logout();
-  }
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: YatraSession.instance,
+    builder: (context, _) {
+      final session = YatraSession.instance;
+      final isGuest = session.isGuest;
+      void editPreferences() => _open(context, const SettingsScreen());
+      return _AccountCanvas(
+        storageKey: 'profile-scroll',
+        embedded: widget.embedded,
+        title: 'Your profile',
+        icon: Icons.person_outline_rounded,
+        children: [
+          _ProfileHero(
+            name: session.name,
+            identity: isGuest
+                ? 'Guest traveller'
+                : session.displayEmail ?? 'Signed in',
+            onEdit: isGuest
+                ? null
+                : () => _open(context, const EditProfileScreen()),
+          ),
+          const SizedBox(height: 14),
+          _ProfileShortcuts(
+            tripCount: session.trips.length,
+            savedCount: widget.favorites.length,
+            onTrips: () => _open(context, const TripHistoryScreen()),
+            onSaved: _openSaved,
+          ),
+          const SizedBox(height: 16),
+          if (isGuest) ...[
+            _AccountPanel(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Your YatraCanvas account', style: YCStyle.cardTitle),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Sign in or create an account to sync your saved destinations and travel preferences.',
+                      style: YCStyle.secondary,
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        FilledButton(
+                          onPressed: () => _openAccountEntry(signup: true),
+                          child: const Text('Create account'),
+                        ),
+                        TextButton(
+                          onPressed: _openAccountEntry,
+                          child: const Text('Sign in'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+          _TravelStylePanel(
+            pace: session.pace,
+            interests: session.interests,
+            onEdit: editPreferences,
+          ),
+          const SizedBox(height: 16),
+          _AccountPanel(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Column(
+                children: [
+                  _YCRow(
+                    icon: Icons.settings_outlined,
+                    title: 'Settings',
+                    onTap: editPreferences,
+                  ),
+                  _YCRowDivider(),
+                  const _YCRow(
+                    icon: Icons.info_outline_rounded,
+                    title: 'About YatraCanvas',
+                    subtitle: 'Version 0.1.0',
+                  ),
+                  if (!isGuest) ...[
+                    _YCRowDivider(),
+                    _YCRow(
+                      icon: Icons.logout_rounded,
+                      title: 'Sign out',
+                      destructive: true,
+                      onTap: () => AuthController.instance.logout(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+class _AccountCanvas extends StatelessWidget {
+  const _AccountCanvas({
+    required this.storageKey,
+    required this.embedded,
+    required this.title,
+    required this.icon,
+    required this.children,
+    this.subtitle,
+  });
+
+  final String storageKey;
+  final bool embedded;
+  final String title;
+  final String? subtitle;
+  final IconData icon;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: YatraSession.instance,
-      builder: (context, _) {
-        final session = YatraSession.instance;
-        final isGuest = session.isGuest;
-        final tripCount = session.trips.length;
-        final savedCount = favorites.length;
-
-        return Scaffold(
-          backgroundColor: Colors.transparent,
-          body: DecoratedBox(
-            decoration: const BoxDecoration(gradient: YCStyle.canvas),
+    final canGoBack = !embedded && Navigator.canPop(context);
+    return Theme(
+      data: YCStyle.theme(context),
+      child: Scaffold(
+        backgroundColor: const Color(0xFFBCD8FC),
+        body: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFFFFAEF), Color(0xFFE3EFFE), Color(0xFFA5CBFB)],
+              stops: [0, .42, 1],
+            ),
+          ),
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment(.85, -.9),
+                radius: .72,
+                colors: [Color(0x63FFE9AB), Color(0x00FFE9AB)],
+              ),
+            ),
             child: SafeArea(
-              top: true,
-              bottom: false,
-              child: FadeTransition(
-                opacity: _fade,
-                child: SlideTransition(
-                  position: _slide,
-                  child: CustomScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    slivers: [
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(
-                          24,
-                          widget.embedded ? 20 : 12,
-                          24,
-                          widget.embedded ? 150 : 32,
+              bottom: !embedded,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 700),
+                  child: ListView(
+                    key: PageStorageKey(storageKey),
+                    padding: EdgeInsets.fromLTRB(
+                      22,
+                      22,
+                      22,
+                      embedded ? 144 : 32,
+                    ),
+                    children: [
+                      if (canGoBack) ...[
+                        const Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: BackButton(color: YCStyle.ink),
                         ),
-                        sliver: SliverList.list(
-                          children: [
-                            Text('Your profile', style: YCStyle.title),
-                            const SizedBox(height: 6),
-                            Text(
-                              'A little about you. A world to explore.',
-                              style: YCStyle.secondary,
-                            ),
-                            const SizedBox(height: 20),
-                            // ── Header ─────────────────────────────────────
-                            _ProfileHeader(
-                              name: session.name,
-                              email: session.displayEmail,
-                              isGuest: isGuest,
-                              onCreateAccount: () =>
-                                  _openAccountEntry(signup: true),
-                              onEdit: () =>
-                                  _open(context, const EditProfileScreen()),
-                            ),
-                            if (isGuest) ...[
-                              const SizedBox(height: 16),
-                              _LightCard(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Text(
-                                      'Make it your canvas',
-                                      style: YCStyle.sectionTitle,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      'Create your traveller profile, or sign in to your account.',
-                                      style: YCStyle.secondary,
-                                    ),
-                                    const SizedBox(height: 16),
-                                    FilledButton(
-                                      onPressed: () =>
-                                          _openAccountEntry(signup: true),
-                                      child: const Text('Create account'),
-                                    ),
-                                    TextButton(
-                                      onPressed: _openAccountEntry,
-                                      child: const Text('Sign in'),
-                                    ),
-                                  ],
+                        const SizedBox(height: 4),
+                      ],
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Semantics(
+                                  header: true,
+                                  child: Text(title, style: YCStyle.display),
                                 ),
-                              ),
-                            ],
-                            const SizedBox(height: 20),
-
-                            // ── Stats ──────────────────────────────────────
-                            _StatsRow(trips: tripCount, saved: savedCount),
-                            const SizedBox(height: 20),
-
-                            // ── My Travel section ──────────────────────────
-                            _SectionLabel(label: 'MY TRAVEL'),
-                            const SizedBox(height: 12),
-                            _YCRow(
-                              icon: Icons.luggage_outlined,
-                              title: 'My Trips',
-                              trailing: isGuest && tripCount > 0
-                                  ? '$tripCount'
-                                  : null,
-                              onTap: () =>
-                                  _open(context, const TripHistoryScreen()),
+                                if (subtitle case final text?) ...[
+                                  const SizedBox(height: 5),
+                                  Text(text, style: YCStyle.secondary),
+                                ],
+                              ],
                             ),
-                            _YCRowDivider(),
-                            _YCRow(
-                              icon: Icons.favorite_border_rounded,
-                              title: 'Saved Destinations',
-                              trailing: savedCount > 0 ? '$savedCount' : null,
-                              onTap: () => _open(
-                                context,
-                                SavedScreen(
-                                  favorites: favorites,
-                                  onFavorite: onFavorite,
-                                ),
-                              ),
-                            ),
-                            _YCRowDivider(),
-                            _YCRow(
-                              icon: Icons.tune_rounded,
-                              title: 'Travel Preferences',
-                              onTap: () =>
-                                  _open(context, const SettingsScreen()),
-                            ),
-                            const SizedBox(height: 28),
-
-                            // ── Travel style section ───────────────────────
-                            _SectionLabel(label: 'YOUR TRAVEL STYLE'),
-                            const SizedBox(height: 14),
-                            _TravelStylePanel(
-                              pace: session.pace,
-                              onEdit: () =>
-                                  _open(context, const SettingsScreen()),
-                            ),
-                            const SizedBox(height: 28),
-
-                            // ── App section ────────────────────────────────
-                            _SectionLabel(label: 'APP'),
-                            const SizedBox(height: 12),
-                            _YCRow(
-                              icon: Icons.settings_outlined,
-                              title: 'Settings',
-                              onTap: () =>
-                                  _open(context, const SettingsScreen()),
-                            ),
-                            _YCRowDivider(),
-                            const _YCRow(
-                              icon: Icons.info_outline_rounded,
-                              title: 'About YatraCanvas',
-                              subtitle:
-                                  'Thoughtful journeys, at your pace · v0.1.0',
-                            ),
-                            const SizedBox(height: 28),
-
-                            // ── Account section ────────────────────────────
-                            _SectionLabel(label: 'ACCOUNT'),
-                            const SizedBox(height: 12),
-                            if (isGuest) ...[
-                              _YCRow(
-                                icon: Icons.login_rounded,
-                                title: 'Sign in',
-                                onTap: _openAccountEntry,
-                              ),
-                              _YCRowDivider(),
-                              _YCRow(
-                                icon: Icons.person_add_outlined,
-                                title: 'Create account',
-                                onTap: () => _openAccountEntry(signup: true),
-                              ),
-                            ] else ...[
-                              _YCRow(
-                                icon: Icons.mail_outline_rounded,
-                                title: 'Account',
-                                subtitle: session.displayEmail ?? '',
-                                onTap: () =>
-                                    _open(context, const EditProfileScreen()),
-                              ),
-                              _YCRowDivider(),
-                              _YCRow(
-                                icon: Icons.logout_rounded,
-                                title: 'Sign out',
-                                onTap: _signOut,
-                                destructive: true,
-                              ),
-                            ],
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 12),
+                          _AccountIcon(icon),
+                        ],
                       ),
+                      const SizedBox(height: 20),
+                      ...children,
                     ],
                   ),
                 ),
               ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// _ProfileHeader
-// ─────────────────────────────────────────────────────────────────────────────
+class _AccountIcon extends StatelessWidget {
+  const _AccountIcon(this.icon, {this.size = 46});
 
-class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({
-    required this.name,
-    required this.email,
-    required this.isGuest,
-    required this.onCreateAccount,
-    required this.onEdit,
+  final IconData icon;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: const Color(0xFFE6F0FF),
+      borderRadius: BorderRadius.circular(15),
+      border: Border.all(color: Colors.white),
+    ),
+    child: SizedBox.square(
+      dimension: size,
+      child: Icon(icon, color: YCStyle.blue, size: 22),
+    ),
+  );
+}
+
+class _AccountPanel extends StatelessWidget {
+  const _AccountPanel({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: const Color(0xEBFFFFFF),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(22),
+      side: const BorderSide(color: Colors.white),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: child,
+  );
+}
+
+class _AccountArtwork extends StatelessWidget {
+  const _AccountArtwork({
+    required this.child,
+    this.minimumHeight = 216,
+    this.image = 'journey_editorial',
   });
 
+  final Widget child;
+  final double minimumHeight;
+  final String image;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: BoxConstraints(minHeight: minimumHeight),
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      color: const Color(0xFF173358),
+      borderRadius: BorderRadius.circular(YCStyle.heroRadius),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x23152E57),
+          blurRadius: 20,
+          offset: Offset(0, 10),
+        ),
+      ],
+    ),
+    child: Stack(
+      alignment: AlignmentDirectional.bottomStart,
+      fit: StackFit.passthrough,
+      children: [
+        Positioned.fill(
+          child: ExcludeSemantics(
+            child: Image.asset(
+              '${HomeStyle.assetRoot}$image.png',
+              fit: BoxFit.cover,
+              alignment: Alignment.centerRight,
+            ),
+          ),
+        ),
+        const Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [
+                  Color(0x1517314F),
+                  Color(0x70152E50),
+                  Color(0xFA142846),
+                ],
+                stops: [0, .42, 1],
+              ),
+            ),
+          ),
+        ),
+        Padding(padding: const EdgeInsets.all(20), child: child),
+      ],
+    ),
+  );
+}
+
+class _ProfileHero extends StatelessWidget {
+  const _ProfileHero({required this.name, required this.identity, this.onEdit});
+
   final String name;
-  final String? email;
-  final bool isGuest;
-  final VoidCallback onCreateAccount;
-  final VoidCallback onEdit;
+  final String identity;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
-    final initials = name.trim().isNotEmpty
-        ? name
-              .trim()
-              .split(' ')
-              .map((w) => w.isNotEmpty ? w[0] : '')
-              .take(2)
-              .join()
-              .toUpperCase()
-        : 'T';
-
-    return Semantics(
-      label: '$name, ${isGuest ? 'Guest Traveller' : (email ?? 'Signed in')}',
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 236),
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(30),
-          image: const DecorationImage(
-            image: AssetImage('lib/assets/home/journey_editorial.png'),
-            fit: BoxFit.cover,
-            alignment: Alignment.centerRight,
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x18142C53),
-              blurRadius: 28,
-              offset: Offset(0, 12),
-            ),
-          ],
-        ),
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x10000000), Color(0xD4141B34)],
-              stops: [.3, 1],
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .92),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        initials,
-                        style: YCStyle.cardTitle.copyWith(color: YCStyle.blue),
-                      ),
+    final initials = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .take(2)
+        .map((word) => word.characters.first)
+        .join()
+        .toUpperCase();
+    return _AccountArtwork(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              ExcludeSemantics(
+                child: CircleAvatar(
+                  radius: 26,
+                  backgroundColor: const Color(0xFFF0F6FF),
+                  foregroundColor: YCStyle.blue,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      initials.isEmpty ? 'T' : initials,
+                      style: YCStyle.cardTitle.copyWith(color: YCStyle.blue),
                     ),
-                    const Spacer(),
-                    IconButton(
-                      onPressed: isGuest ? onCreateAccount : onEdit,
-                      tooltip: isGuest ? 'Account options' : 'Edit profile',
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: .88),
-                        foregroundColor: YCStyle.blue,
-                      ),
-                      icon: Icon(
-                        isGuest
-                            ? Icons.person_add_alt_1_rounded
-                            : Icons.edit_outlined,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 48),
-                Text(
-                  'YOUR TRAVEL CANVAS',
-                  style: YCStyle.caption.copyWith(
-                    color: YCStyle.saffron,
-                    letterSpacing: 1,
                   ),
                 ),
-                const SizedBox(height: 7),
-                Text(name, style: YCStyle.title.copyWith(color: Colors.white)),
-                const SizedBox(height: 4),
-                Text(
-                  isGuest
-                      ? 'Guest traveller · planning this session'
-                      : (email ?? 'Signed in'),
-                  style: YCStyle.secondary.copyWith(color: Colors.white70),
+              ),
+              const Spacer(),
+              if (onEdit != null)
+                IconButton.filledTonal(
+                  tooltip: 'Edit profile',
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_outlined),
+                  style: IconButton.styleFrom(
+                    foregroundColor: YCStyle.ink,
+                    backgroundColor: const Color(0xF5FFFFFF),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Text(name, style: YCStyle.title.copyWith(color: Colors.white)),
+          const SizedBox(height: 4),
+          Text(
+            identity,
+            style: YCStyle.secondary.copyWith(color: const Color(0xFFE1EDFF)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileShortcuts extends StatelessWidget {
+  const _ProfileShortcuts({
+    required this.tripCount,
+    required this.savedCount,
+    required this.onTrips,
+    required this.onSaved,
+  });
+
+  final int tripCount;
+  final int savedCount;
+  final VoidCallback onTrips;
+  final VoidCallback onSaved;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final cards = [
+        _ProfileShortcut(
+          icon: Icons.luggage_outlined,
+          title: 'My Trips',
+          count: tripCount,
+          summary: 'Recently opened',
+          onTap: onTrips,
+        ),
+        _ProfileShortcut(
+          icon: Icons.favorite_border_rounded,
+          title: 'Saved Destinations',
+          count: savedCount,
+          summary: 'In your collection',
+          countKey: const ValueKey('profile-saved-count'),
+          onTap: onSaved,
+        ),
+      ];
+      if (constraints.maxWidth < 340 &&
+          MediaQuery.textScalerOf(context).scale(16) > 21) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [cards.first, const SizedBox(height: 10), cards.last],
+        );
+      }
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: cards.first),
+            const SizedBox(width: 10),
+            Expanded(child: cards.last),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class _ProfileShortcut extends StatelessWidget {
+  const _ProfileShortcut({
+    required this.icon,
+    required this.title,
+    required this.count,
+    required this.summary,
+    required this.onTap,
+    this.countKey,
+  });
+
+  final IconData icon;
+  final String title;
+  final int count;
+  final String summary;
+  final VoidCallback onTap;
+  final Key? countKey;
+
+  @override
+  Widget build(BuildContext context) => YCPressable(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(22),
+    child: _AccountPanel(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _AccountIcon(icon, size: 36),
+                const Spacer(),
+                const Icon(
+                  Icons.arrow_outward_rounded,
+                  size: 16,
+                  color: YCStyle.blue,
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// _StatsRow
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _StatsRow extends StatelessWidget {
-  const _StatsRow({required this.trips, required this.saved});
-  final int trips;
-  final int saved;
-
-  @override
-  Widget build(BuildContext context) {
-    return YatraRefractiveGlass(
-      radius: 18,
-      blur: 5,
-      fill: const Color(0x44FFFFFF),
-      borderColor: const Color(0x99FFFFFF),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _Stat(
-              value: '$trips',
-              label: 'Opened',
-              valueKey: const ValueKey('profile-trip-count'),
+            const SizedBox(height: 10),
+            Text(
+              '$count',
+              key: countKey,
+              style: YCStyle.title.copyWith(fontSize: 29),
             ),
-            _StatDivider(),
-            _Stat(
-              value: '$saved',
-              label: 'Saved',
-              valueKey: const ValueKey('profile-saved-count'),
-            ),
+            Text(title, style: YCStyle.cardTitle.copyWith(fontSize: 14)),
+            const SizedBox(height: 3),
+            Text(summary, style: YCStyle.caption),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label, this.valueKey});
-  final String value;
-  final String label;
-  final Key? valueKey;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: label == 'Saved'
-        ? '$value saved destinations'
-        : '$value ${label.toLowerCase()}',
-    child: ExcludeSemantics(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            value,
-            key: valueKey,
-            style: const TextStyle(
-              fontFamily: 'HomeInter',
-              fontSize: 22,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF141B34),
-              letterSpacing: -0.5,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: const TextStyle(
-              fontFamily: 'HomeInter',
-              fontSize: 12,
-              color: Color(0xFF526077),
-              fontWeight: FontWeight.w400,
-            ),
-          ),
-        ],
       ),
     ),
   );
 }
 
-class _StatDivider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(height: 28, width: 1, color: const Color(0x33526077));
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// _TravelStylePanel
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _TravelStylePanel extends StatelessWidget {
-  const _TravelStylePanel({required this.pace, required this.onEdit});
+  const _TravelStylePanel({
+    required this.pace,
+    required this.interests,
+    required this.onEdit,
+  });
+
   final String pace;
+  final Set<String> interests;
   final VoidCallback onEdit;
 
   @override
-  Widget build(BuildContext context) {
-    const paces = ['Relaxed', 'Balanced', 'Packed'];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+  Widget build(BuildContext context) => YCPressable(
+    onTap: onEdit,
+    borderRadius: BorderRadius.circular(22),
+    child: _AccountPanel(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final p in paces) _StyleChip(label: p, selected: pace == p),
+            Row(
+              children: [
+                _AccountIcon(Icons.tune_rounded, size: 38),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('Travel Preferences', style: YCStyle.cardTitle),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: YCStyle.blue),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _ProfilePill(pace, highlighted: true),
+                for (final interest in interests.take(3))
+                  _ProfilePill(interest),
+                if (interests.length > 3)
+                  _ProfilePill('+${interests.length - 3} interests'),
+                if (interests.isEmpty) const _ProfilePill('Add interests'),
+              ],
+            ),
           ],
         ),
-        const SizedBox(height: 12),
-        GestureDetector(
-          onTap: onEdit,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Text(
-              'Edit travel style',
-              style: const TextStyle(
-                fontFamily: 'HomeInter',
-                fontSize: 13,
-                color: Color(0xFF1A4FC4),
-                fontWeight: FontWeight.w500,
-                decoration: TextDecoration.underline,
-                decorationColor: Color(0xFF1A4FC4),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+      ),
+    ),
+  );
 }
 
-class _StyleChip extends StatelessWidget {
-  const _StyleChip({required this.label, required this.selected});
-  final String label;
-  final bool selected;
+class _ProfilePill extends StatelessWidget {
+  const _ProfilePill(this.text, {this.highlighted = false});
+
+  final String text;
+  final bool highlighted;
 
   @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: YCMotion.component,
-      curve: YCMotion.standard,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: selected
-            ? const Color(0xFF1A4FC4).withValues(alpha: 0.12)
-            : Colors.white.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: selected
-              ? const Color(0xFF1A4FC4).withValues(alpha: 0.50)
-              : const Color(0xFFD7E2EF),
-          width: selected ? 1.5 : 1.0,
-        ),
-      ),
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: highlighted ? YCStyle.selected : const Color(0xFFF5F7FA),
+      borderRadius: BorderRadius.circular(30),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       child: Text(
-        label,
-        style: TextStyle(
-          fontFamily: 'HomeInter',
-          fontSize: 14,
-          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-          color: selected ? const Color(0xFF1A4FC4) : const Color(0xFF526077),
+        text,
+        style: YCStyle.caption.copyWith(
+          color: highlighted ? YCStyle.blue : YCStyle.muted,
         ),
       ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Section label + row components
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      label,
-      style: const TextStyle(
-        fontFamily: 'HomeInter',
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 1.6,
-        color: Color(0xFF8A9AB8),
-      ),
-    );
-  }
+    ),
+  );
 }
 
 class _YCRow extends StatelessWidget {
@@ -611,14 +629,12 @@ class _YCRow extends StatelessWidget {
     required this.icon,
     required this.title,
     this.subtitle,
-    this.trailing,
     this.onTap,
     this.destructive = false,
   });
   final IconData icon;
   final String title;
   final String? subtitle;
-  final String? trailing;
   final VoidCallback? onTap;
   final bool destructive;
 
@@ -667,24 +683,6 @@ class _YCRow extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null)
-            Container(
-              margin: const EdgeInsets.only(right: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE7F0FF),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                trailing!,
-                style: const TextStyle(
-                  fontFamily: 'HomeInter',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF1A4FC4),
-                ),
-              ),
-            ),
           if (onTap != null)
             Icon(
               Icons.chevron_right_rounded,
@@ -727,82 +725,157 @@ class SavedScreen extends StatefulWidget {
     this.onExplore,
     super.key,
   });
+
   final Set<String> favorites;
   final ValueChanged<String> onFavorite;
   final bool embedded;
   final VoidCallback? onExplore;
+
   @override
   State<SavedScreen> createState() => _SavedScreenState();
 }
 
 class _SavedScreenState extends State<SavedScreen> {
+  static const _destinations = [
+    ...popularDestinations,
+    PopularDestination(
+      name: 'Ujjain',
+      region: 'Madhya Pradesh',
+      image: 'ujjain',
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final names = widget.favorites.toList()..sort();
-    return YCScaffold(
-      appBar: AppBar(
-        title: const Text('Saved'),
-        automaticallyImplyLeading: !widget.embedded,
-      ),
-      body: SafeArea(
-        top: false,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(24, 24, 24, widget.embedded ? 150 : 24),
-          children: [
-            Text('Places for another day.', style: YCStyle.title),
-            const SizedBox(height: 12),
-            Text(
-              'Keep your inspiration close. Choose a destination when you are ready to plan.',
-              style: YCStyle.secondary,
-            ),
-            const SizedBox(height: 28),
-            if (names.isEmpty)
-              YCStateCard(
-                title: 'A little inspiration goes a long way',
-                message: 'Tap the heart on Home or Explore to keep a destination here.',
-                icon: Icons.favorite_border,
-                actionLabel: 'Back to exploring',
-                onAction: widget.onExplore ?? () => Navigator.maybePop(context),
-              ),
-            for (final name in names) ...[
-              HomeDestinationCard(
-                name: name,
-                region: switch (name) {
-                  'Jaipur' || 'Udaipur' => 'Rajasthan',
-                  'Varanasi' => 'Uttar Pradesh',
-                  'Manali' => 'Himachal Pradesh',
-                  'Goa' => 'Goa',
-                  'Rishikesh' => 'Uttarakhand',
-                  _ => 'Madhya Pradesh',
-                },
-                image: name.toLowerCase(),
-                favorite: true,
-                onFavorite: () => setState(() => widget.onFavorite(name)),
-                onTap: () => _open(
-                  context,
-                  DestinationSelectionScreen(initialQuery: name),
-                ),
-              ),
-              const SizedBox(height: 20),
-            ],
-            _LightCard(
-              child: _YCRow(
-                icon: Icons.bookmark_border_rounded,
-                title: 'Places in your trips',
-                subtitle: 'View and edit the places you selected for a plan',
-                onTap: () => _open(context, const TripHistoryScreen()),
-              ),
-            ),
-          ],
+    return _AccountCanvas(
+      storageKey: 'saved-scroll',
+      embedded: widget.embedded,
+      title: 'Saved',
+      subtitle: names.isEmpty
+          ? null
+          : '${names.length} ${names.length == 1 ? 'destination' : 'destinations'} in your collection',
+      icon: Icons.favorite_border_rounded,
+      children: [
+        AnimatedSize(
+          alignment: Alignment.topCenter,
+          duration: YCMotion.duration(context, YCMotion.component),
+          curve: YCMotion.standard,
+          child: YCContentEntrance(
+            key: ValueKey(names.isEmpty),
+            child: names.isEmpty ? _emptyCollection() : _destinationGrid(names),
+          ),
         ),
-      ),
+        const SizedBox(height: 20),
+        _AccountPanel(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: _YCRow(
+              icon: Icons.bookmark_border_rounded,
+              title: 'Places in your trips',
+              subtitle: 'Open your plans and edit their places',
+              onTap: () => _open(context, const TripHistoryScreen()),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _emptyCollection() => _AccountArtwork(
+    minimumHeight: 260,
+    image: 'udaipur',
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _AccountIcon(Icons.favorite_border_rounded),
+        const SizedBox(height: 16),
+        Text(
+          'No saved destinations yet',
+          style: YCStyle.sectionTitle.copyWith(color: Colors.white),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          'Tap the heart on any destination you want to come back to.',
+          style: YCStyle.secondary.copyWith(color: const Color(0xFFE1EDFF)),
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed:
+              widget.onExplore ??
+              () {
+                if (Navigator.canPop(context)) {
+                  Navigator.pop(context);
+                } else {
+                  _open(context, const DestinationSelectionScreen());
+                }
+              },
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: YCStyle.blue,
+          ),
+          icon: const Icon(Icons.explore_outlined, size: 19),
+          label: const Text('Back to exploring'),
+        ),
+      ],
+    ),
+  );
+
+  Widget _destinationGrid(List<String> names) => LayoutBuilder(
+    builder: (context, constraints) {
+      final singleColumn =
+          constraints.maxWidth < 300 &&
+          MediaQuery.textScalerOf(context).scale(16) > 21;
+      final hasLead = !singleColumn && names.length.isOdd;
+      final cards = [for (final name in names) _destinationCard(name)];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (singleColumn)
+            for (var index = 0; index < cards.length; index++) ...[
+              if (index > 0) const SizedBox(height: 12),
+              cards[index],
+            ]
+          else ...[
+            if (hasLead) cards.first,
+            for (
+              var index = hasLead ? 1 : 0;
+              index < cards.length;
+              index += 2
+            ) ...[
+              if (index > 0) const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: cards[index]),
+                  const SizedBox(width: 12),
+                  Expanded(child: cards[index + 1]),
+                ],
+              ),
+            ],
+          ],
+        ],
+      );
+    },
+  );
+
+  Widget _destinationCard(String name) {
+    final destination = _destinations
+        .where((place) => place.name == name)
+        .firstOrNull;
+    return HomeDestinationCard(
+      key: ValueKey(name),
+      name: name,
+      region: destination?.region ?? 'Saved destination',
+      image: destination?.image,
+      favorite: true,
+      onFavorite: () => setState(() => widget.onFavorite(name)),
+      onTap: () =>
+          _open(context, DestinationSelectionScreen(initialQuery: name)),
     );
   }
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// TripHistoryScreen
-// ─────────────────────────────────────────────────────────────────────────────
 
 class TripHistoryScreen extends StatefulWidget {
   const TripHistoryScreen({this.loadOfflineTrips, this.auth, super.key});
@@ -1172,8 +1245,13 @@ class _TripSummaryScreenState extends State<TripSummaryScreen> {
               const SizedBox(height: 8),
               if (trip.tripId != null)
                 OutlinedButton.icon(
-                  onPressed: () =>
-                      _open(context, TripMapScreen(tripId: trip.tripId!)),
+                  onPressed: () => _open(
+                    context,
+                    TripMapScreen(
+                      tripId: trip.tripId!,
+                      cityId: trip.destination?.id,
+                    ),
+                  ),
                   icon: const Icon(Icons.map_outlined),
                   label: const Text('View itinerary on map'),
                 ),
@@ -1498,6 +1576,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: _locationSettings,
                   ),
                   _YCRowDivider(),
+                  if (!kIsWeb) ...[
+                    _YCRow(
+                      icon: Icons.download_for_offline_outlined,
+                      title: 'Offline data',
+                      subtitle: 'City packs, street maps and cached photos',
+                      onTap: () => _open(context, const OfflineDataScreen()),
+                    ),
+                    _YCRowDivider(),
+                  ],
                   const _YCRow(
                     icon: Icons.light_mode_outlined,
                     title: 'Appearance',

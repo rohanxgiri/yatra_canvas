@@ -10,10 +10,13 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:yatra_canvas/models/city.dart';
 import 'package:yatra_canvas/models/optimized_route.dart';
 import 'package:yatra_canvas/models/place.dart';
+import 'package:yatra_canvas/models/saved_place.dart';
+import 'package:yatra_canvas/models/trip_day.dart';
 import 'package:yatra_canvas/screens/place_discovery/place_discovery_screen.dart';
 import 'package:yatra_canvas/screens/place_discovery/widgets/offline_assistant_sheet.dart';
 import 'package:yatra_canvas/services/city_pack_repository.dart';
 import 'package:yatra_canvas/services/offline_travel_assistant.dart';
+import 'package:yatra_canvas/services/offline_trip_context.dart';
 
 class _PackAssets extends CachingAssetBundle {
   _PackAssets({this.sources});
@@ -50,6 +53,7 @@ class _DelayedAssistant extends OfflineTravelAssistant {
     String? placeId,
     Set<PlaceCategory> preferences = const {},
     OptimizedRoute? itinerary,
+    OfflineTripContext trip = const OfflineTripContext(),
   }) {
     final job = Completer<OfflineTravelAnswer>();
     jobs.add(job);
@@ -312,6 +316,12 @@ void main() {
           [fixture.place, 'listed under', 'reason isn’t recorded offline'],
         ),
         ('What should I visit in ${fixture.cityName}?', [pack]),
+        ('What can I explore in ${fixture.cityName}?', [pack]),
+        (
+          'Which historical attractions should I visit?',
+          [pack, 'matches Heritage'],
+        ),
+        ('Which attractions are suitable for photography?', [pack]),
         ('Could you tell me about ${fixture.place}, please?', [fixture.place]),
         ('What can I cover in half a day?', [pack, 'Up to 180 min on site']),
         ('What should I carry for a trip?', ['comfortable walking shoes']),
@@ -345,11 +355,11 @@ void main() {
         if (index == 0) {
           // ignore: avoid_print
           print(
-            'PHASE6_COLD_MS ${fixture.city} ${clock.elapsedMicroseconds / 1000}',
+            'PHASE7_COLD_MS ${fixture.city} ${clock.elapsedMicroseconds / 1000}',
           );
           // ignore: avoid_print
           print(
-            'PHASE6_SQLITE_MS ${fixture.city} '
+            'PHASE7_SQLITE_MS ${fixture.city} '
             'install=${packs.timings['install:${fixture.city}']} '
             'open=${packs.timings['open:${fixture.city}']}',
           );
@@ -365,15 +375,155 @@ void main() {
       }
       // ignore: avoid_print
       print(
-        'PHASE6_WARM_MS ${fixture.city} ${clock.elapsedMicroseconds / 30000}',
+        'PHASE7_WARM_MS ${fixture.city} ${clock.elapsedMicroseconds / 30000}',
       );
       // ignore: avoid_print
       print(
-        'PHASE6_RSS_DELTA_BYTES ${fixture.city} '
+        'PHASE7_RSS_DELTA_BYTES ${fixture.city} '
         '${ProcessInfo.currentRss - initialRss}',
+      );
+      clock.reset();
+      for (var run = 0; run < 30; run++) {
+        final cities = await packs.searchCities(fixture.cityName);
+        expect(cities.any((city) => city['id'] == fixture.city), isTrue);
+      }
+      // ignore: avoid_print
+      print(
+        'PHASE7_CITY_LOOKUP_MS ${fixture.city} ${clock.elapsedMicroseconds / 30000}',
       );
     });
   }
+
+  test(
+    'resolves a minor typo and rejects unrelated or live questions',
+    () async {
+      final typo = await assistant.answer(
+        cityId: 'jaipur',
+        question: 'Tell me about Hawa Mahla',
+      );
+      expect(typo.text, contains('Hawa Mahal'));
+      for (final query in [
+        'Tell me about Saturn Palace',
+        'What are the current fares today?',
+      ]) {
+        final answer = await assistant.answer(
+          cityId: 'jaipur',
+          question: query,
+        );
+        expect(answer.text, isNot(contains('Hawa Mahal')));
+        expect(answer.proposal, isNull);
+      }
+    },
+  );
+
+  test(
+    'trip copilot honors protected stops and recorded day windows',
+    () async {
+      const id = 'trip-fixture';
+      final places = await packs.getCityPlaces(
+        'jaipur',
+        category: 'heritage',
+        limit: 3,
+      );
+      final selections = [
+        for (final (index, row) in places.take(2).indexed)
+          SavedPlace(
+            id: 'choice-$index',
+            tripId: id,
+            placeId: row['id'] as String,
+            customOrder: index,
+            priority: 0,
+            isLocked: index == 1,
+            mustVisit: false,
+            place: Place.fromJson(row),
+          ),
+      ];
+      final route = OptimizedRoute(
+        tripId: id,
+        totalDistance: 0,
+        totalTravelTimeMinutes: 0,
+        totalDays: 2,
+        places: [
+          for (final (index, item) in selections.indexed)
+            OptimizedRoutePlace(
+              placeId: item.placeId,
+              name: item.place.name,
+              dayNumber: 1,
+              visitOrder: index + 1,
+              distanceFromPrevious: 0,
+              travelTimeMinutes: 0,
+              plannedDepartureTime: index == 0 ? '13:15' : '14:10',
+              category: 'heritage',
+            ),
+        ],
+      );
+      final context = OfflineTripContext(
+        selections: selections,
+        days: [
+          TripDay(
+            id: 'one',
+            tripId: id,
+            dayNumber: 1,
+            date: DateTime(2026, 11, 23),
+            dayType: DayType.fullDay,
+            startTime: '09:00',
+            endTime: '15:00',
+          ),
+          TripDay(
+            id: 'two',
+            tripId: id,
+            dayNumber: 2,
+            date: DateTime(2026, 11, 24),
+            dayType: DayType.rest,
+          ),
+        ],
+      );
+      Future<OfflineTravelAnswer> ask(String question, {String? place}) =>
+          assistant.answer(
+            cityId: 'jaipur',
+            question: question,
+            placeId: place,
+            trip: context,
+            itinerary: route,
+            preferences: {PlaceCategory.heritage, PlaceCategory.nature},
+          );
+      final lighter = await ask('Can I visit fewer places on day one?');
+      expect(lighter.proposal, OfflineTripProposal.lightenDay);
+      expect(lighter.text, contains(selections.first.place.name));
+      expect(lighter.text, isNot(contains(selections.last.place.name)));
+      expect((await ask('Lighten day two')).text, contains('Rest Day'));
+      expect(
+        (await ask(
+          'Remove this place',
+          place: selections.last.placeId,
+        )).proposal,
+        isNull,
+      );
+      expect(
+        (await ask(
+          'Remove this place',
+          place: selections.first.placeId,
+        )).proposal,
+        OfflineTripProposal.remove,
+      );
+      expect(
+        (await ask('Replan my trip')).proposal,
+        OfflineTripProposal.replan,
+      );
+      final clock = Stopwatch()..start();
+      final fit = await ask('What else can fit into my trip?');
+      // ignore: avoid_print
+      print('PHASE7_DAY_SUGGESTION_MS ${clock.elapsedMicroseconds / 1000}');
+      expect(fit.text, contains('50 min remain'));
+      expect(fit.text, contains('planner must check travel'));
+      expect(fit.text, isNot(contains(selections.first.place.name)));
+      expect(
+        (await ask('Which places in my itinerary match my interests?')).text,
+        contains(selections.first.place.name),
+      );
+      expect(route.places, hasLength(2));
+    },
+  );
 
   test('short interest recommendations skip selected places', () async {
     const itinerary = OptimizedRoute(
@@ -491,6 +641,90 @@ void main() {
     expect(find.textContaining('city pack couldn’t be read'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('replan handoff requires tapping the review control', (
+    tester,
+  ) async {
+    final assistant = _DelayedAssistant();
+    var reviews = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: OfflineAssistantSheet(
+            cityId: 'jaipur',
+            cityName: 'Jaipur',
+            assistant: assistant,
+            onReviewReplan: () => reviews++,
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'Replan my trip');
+    await tester.pump();
+    await tester.tap(find.text('Ask'));
+    assistant.jobs.single.complete(
+      const OfflineTravelAnswer(
+        'Review the planner preview',
+        proposal: OfflineTripProposal.replan,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(reviews, 0);
+    await tester.ensureVisible(find.text('Review proposed replan'));
+    await tester.tap(find.text('Review proposed replan'));
+    expect(reviews, 1);
+  });
+
+  testWidgets(
+    'assistant exposes new answers with large text and reduced motion',
+    (tester) async {
+      tester.view
+        ..physicalSize = const Size(320, 520)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final assistant = _DelayedAssistant();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 520),
+              textScaler: TextScaler.linear(1.6),
+              disableAnimations: true,
+            ),
+            child: Scaffold(
+              body: OfflineAssistantSheet(
+                cityId: 'jaipur',
+                cityName: 'Jaipur',
+                assistant: assistant,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final ask = find.ancestor(
+        of: find.text('Ask'),
+        matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+      );
+      expect(tester.widget<FilledButton>(ask).onPressed, isNull);
+      await tester.ensureVisible(find.text('What can I visit in Jaipur?'));
+      await tester.tap(find.text('What can I visit in Jaipur?'));
+      await tester.pump();
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.text('Checking the city pack…'), findsOneWidget);
+      assistant.jobs.single.complete(
+        const OfflineTravelAnswer(
+          'Jantar Mantar is listed under Heritage in the Jaipur city pack.',
+        ),
+      );
+      await tester.pumpAndSettle();
+      final heading = tester.getRect(find.text('Offline answer'));
+      expect(heading.top, greaterThanOrEqualTo(0));
+      expect(heading.bottom, lessThanOrEqualTo(520));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('changing city invalidates an in-flight assistant reply', (
     tester,

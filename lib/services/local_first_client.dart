@@ -7,8 +7,8 @@ import 'package:crypto/crypto.dart';
 
 import 'city_pack_repository.dart';
 import 'authenticated_client.dart';
+import 'hybrid_city_repository.dart';
 import 'local_itinerary_planner.dart';
-import '../models/place.dart';
 import '../models/auth_controller.dart';
 import '../models/trip_draft.dart';
 
@@ -25,7 +25,11 @@ class LocalFirstClient extends http.BaseClient {
        packs = packs ?? CityPackRepository.shared,
        // Keep the public injectable name while resolving default storage by account.
        // ignore: prefer_initializing_formals
-       _trips = trips;
+       _trips = trips {
+    hybrid = network == null && packs == null
+        ? HybridCityRepository.shared
+        : HybridCityRepository(this.packs, this.network);
+  }
 
   final http.Client network;
   final CityPackRepository packs;
@@ -34,11 +38,11 @@ class LocalFirstClient extends http.BaseClient {
       _trips ??
       OfflineTripStore.forAccount(AuthController.instance.session?.user.id);
   final bool allowEnrichment;
-  static final Set<String> _enriching = {};
+  late final HybridCityRepository hybrid;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    _origin = '${request.url.scheme}://${request.url.authority}';
+    final origin = request.url.origin;
     final segments = request.url.pathSegments;
     final body = request is http.Request && request.body.isNotEmpty
         ? Map<String, dynamic>.from(jsonDecode(request.body) as Map)
@@ -56,6 +60,9 @@ class LocalFirstClient extends http.BaseClient {
           request.url.queryParameters['query'] ?? '',
         );
         if (local.isEmpty) return await network.send(request);
+        if (segments[1] == 'autocomplete' && allowEnrichment) {
+          return await network.send(request);
+        }
         data = segments[1] == 'autocomplete' ? <Object>[] : local;
       } else if (segments.join('/') == 'cities/resolve') {
         final local = await packs.searchCities(body['name'] as String? ?? '');
@@ -82,58 +89,38 @@ class LocalFirstClient extends http.BaseClient {
               : (body['categories'] as List? ?? []);
           final offset = int.tryParse(body['cursor'] as String? ?? '') ?? 0;
           final limit = (body['limit'] as int? ?? 30).clamp(1, 100);
-          final places = await packs.getCityPlaces(
+          final snapshot = await hybrid.recommendations(
             cityId,
-            category: filter,
-            categories: categories.cast<String>(),
+            categories.cast<String>(),
             offset: offset,
-            limit: limit + 1,
+            limit: limit,
           );
-          final matching = places
-              .where(
-                (p) => categories.isEmpty || categories.contains(p['category']),
-              )
-              .toList();
-          final selected = matching.take(limit).toList();
-          for (final place
-              in selected
-                  .where((p) => p['enrichment_state'] != 'cached')
-                  .take(2)) {
-            if (allowEnrichment) unawaited(enrich(cityId, place));
+          final selected = snapshot.places;
+          if (snapshot.cursor case final cursor?) {
+            headers['x-next-cursor'] = cursor;
           }
-          if (limit < matching.length) {
-            headers['x-next-cursor'] = '${offset + limit}';
+          if (allowEnrichment && offset == 0) {
+            unawaited(
+              hybrid.refresh(origin, cityId, {
+                ...body,
+                'categories': categories.cast<String>(),
+              }, requestId: request.headers['X-Request-ID']),
+            );
           }
           headers['x-refresh-state'] = 'idle';
           data = action == 'discover-places'
               ? selected
-              : [
-                  for (final p in selected)
-                    {
-                      ...p,
-                      'matched_categories': [p['category']],
-                      'recommendation_score': p['travel_relevance_score'] ?? 0,
-                      'recommendation_reason':
-                          'Available offline in the $cityId city pack',
-                      'access_confidence': 'UNKNOWN',
-                    },
-                ];
+              : selected.map(HybridCityRepository.recommendationRow).toList();
         } else if (action == 'places/search') {
-          final places = await packs.getCityPlaces(
-            cityId,
-            query: request.url.queryParameters['query'],
-            limit:
-                int.tryParse(request.url.queryParameters['limit'] ?? '') ?? 10,
-          );
-          data = [
-            for (final p in places)
-              {
-                ...p,
-                'place_id': p['id'],
-                'external_place_id': p['id'],
-                'source': 'city_pack',
-              },
-          ];
+          final query = request.url.queryParameters['query'] ?? '';
+          final limit =
+              (int.tryParse(request.url.queryParameters['limit'] ?? '') ?? 10)
+                  .clamp(1, 20);
+          final places = await hybrid.searchLocal(cityId, query, limit);
+          if (allowEnrichment) {
+            unawaited(hybrid.search(origin, cityId, query));
+          }
+          data = places.map(HybridCityRepository.searchRow).toList();
         } else if (action == 'places/resolve') {
           data = body['external_place_id'] is String
               ? await packs.getPlace(
@@ -244,89 +231,6 @@ class LocalFirstClient extends http.BaseClient {
       headers: headers,
       request: request,
     );
-  }
-
-  /// Optional field enrichment is bounded, isolated and never awaited by navigation.
-  /// Provider IDs returned by the backend do not replace the packaged stable ID.
-  Future<void> enrich(String cityId, Map<String, dynamic> place) async {
-    final pid = place['id'] as String;
-    if ((place['image'] != null && place['hours_verification'] != 'UNKNOWN') ||
-        !_enriching.add(pid)) {
-      return;
-    }
-    var cached = false;
-    try {
-      // A packed city ID is not a backend UUID. Resolve provider identity first.
-      final city = await packs.city(cityId);
-      if (city == null) return;
-      final resolved = await network
-          .post(
-            Uri.parse('$_origin/cities/resolve'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              for (final field in [
-                'name',
-                'state',
-                'country',
-                'latitude',
-                'longitude',
-              ])
-                field: city[field],
-            }),
-          )
-          .timeout(const Duration(seconds: 4));
-      if (resolved.statusCode != 200) return;
-      final backendCity = jsonDecode(resolved.body) as Map;
-      final response = await network
-          .post(
-            Uri.parse('$_origin/cities/${backendCity['id']}/places/resolve'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'name': place['name'],
-              'latitude': place['latitude'],
-              'longitude': place['longitude'],
-              'category': place['category'],
-            }),
-          )
-          .timeout(const Duration(seconds: 4));
-      if (response.statusCode == 200) {
-        final payload = Map<String, dynamic>.from(
-          jsonDecode(response.body) as Map,
-        );
-        final parsed = Place.fromJson(payload);
-        await packs.cacheEnrichment(pid, {
-          for (final field in [
-            'description',
-            'website',
-            'opening_hours',
-            'raw_opening_hours',
-          ])
-            field: payload[field],
-          if (parsed.image?.hasRemoteImage == true) 'image': payload['image'],
-        });
-        cached = true;
-      }
-    } on Object {
-      // Offline, timeout, provider miss: the existing local record and fallback remain usable.
-    } finally {
-      _enriching.remove(pid);
-      if (!cached) {
-        try {
-          await packs.cacheEnrichment(
-            pid,
-            {},
-            ttl: const Duration(minutes: 15),
-          );
-        } on Object {
-          /* Local storage failure must not break discovery. */
-        }
-      }
-    }
-  }
-
-  String _origin = '';
-  void setOrigin(String origin) {
-    _origin = origin;
   }
 
   @override
@@ -703,6 +607,22 @@ class OfflineTripStore {
 
       if (packChanged) await refreshPlaces();
 
+      String previewToken(Map<String, dynamic> proposed) => sha256
+          .convert(
+            utf8.encode(
+              jsonEncode([
+                packVersion,
+                trip,
+                days,
+                saved,
+                state['route'],
+                body['assistant_change'],
+                proposed,
+              ]),
+            ),
+          )
+          .toString();
+
       void assignment(Map<String, dynamic> selection) {
         if (selection['assignment_mode'] == 'LOCKED') {
           final day = days
@@ -717,6 +637,140 @@ class OfflineTripStore {
         } else {
           selection['assigned_day_id'] = null;
         }
+      }
+
+      Map<String, dynamic> newSelection(Map<String, dynamic> place) => {
+        'id': '$id:${place['id']}',
+        'trip_id': id,
+        'place_id': place['id'],
+        'custom_order': saved.length + 1,
+        'priority': 0,
+        'is_locked': false,
+        'must_visit': false,
+        'assignment_mode': 'AUTO',
+        'assigned_day_id': null,
+        'place': place,
+      };
+
+      Future<
+        ({Map<String, dynamic> route, List<Map<String, dynamic>> selections})
+      >
+      propose() async {
+        await refreshPlaces();
+        final change = body['assistant_change'];
+        if (change == null) {
+          return (route: LocalItineraryPlanner.plan(state), selections: saved);
+        }
+        if (change is! Map ||
+            change.keys.any(
+              (key) => !const {'add', 'remove', 'move', 'day'}.contains(key),
+            )) {
+          throw const FormatException('Invalid assistant change.');
+        }
+        final add = change['add'],
+            remove = change['remove'],
+            move = change['move'];
+        final dayNumber = change['day'];
+        if ([add, remove, move].any(
+              (value) => value != null && (value is! String || value.isEmpty),
+            ) ||
+            add == null && remove == null && move == null ||
+            move != null &&
+                (add != null || remove != null || dayNumber == null) ||
+            dayNumber != null &&
+                (dayNumber is! int || move == null && add == null)) {
+          throw const FormatException('Invalid assistant change.');
+        }
+        final selections = [
+          for (final choice in saved) {...choice},
+        ];
+        final stops = (state['route']?['optimized_places'] as List? ?? [])
+            .cast<Map>();
+        Map<String, dynamic> editable(String placeId) {
+          final selected = selections
+              .where((choice) => choice['place_id'] == placeId)
+              .firstOrNull;
+          if (selected == null ||
+              selected['is_locked'] == true ||
+              selected['must_visit'] == true ||
+              selected['assignment_mode'] == 'LOCKED' ||
+              stops.any(
+                (stop) =>
+                    stop['place_id'] == placeId && stop['status'] != 'PLANNED',
+              )) {
+            throw StateError(
+              'This stop has a protected selection or recorded visit.',
+            );
+          }
+          return selected;
+        }
+
+        if (remove is String) selections.remove(editable(remove));
+        Map<String, dynamic>? affected;
+        if (move is String) affected = editable(move);
+        if (add is String) {
+          if (saved.any((choice) => choice['place_id'] == add)) {
+            throw StateError('This place is already selected.');
+          }
+          final place = await packs.getPlace(trip['city_id'] as String, add);
+          if (place == null) {
+            throw StateError(
+              'The proposed place is unavailable on this device.',
+            );
+          }
+          affected = newSelection(place);
+          selections.add(affected);
+        }
+        if (dayNumber is int && affected != null) {
+          final day = days
+              .where((day) => day['day_number'] == dayNumber)
+              .firstOrNull;
+          if (day == null ||
+              const {'REST', 'TRAVEL'}.contains(day['day_type'])) {
+            throw StateError('Choose an active sightseeing day.');
+          }
+          affected.addAll({
+            'assignment_mode': 'LOCKED',
+            'assigned_day_id': day['id'],
+          });
+          assignment(affected);
+        }
+        final route = LocalItineraryPlanner.plan({
+          ...state,
+          'saved': selections,
+        });
+        final scheduled = (route['optimized_places'] as List).cast<Map>();
+        if (affected != null &&
+            !scheduled.any(
+              (stop) =>
+                  stop['place_id'] == (move ?? add) &&
+                  (dayNumber == null || stop['day_number'] == dayNumber),
+            )) {
+          throw StateError(
+            'The proposed visit does not fit the trip’s hours and travel constraints.',
+          );
+        }
+        final protected = saved
+            .where(
+              (choice) =>
+                  choice['is_locked'] == true ||
+                  choice['must_visit'] == true ||
+                  choice['assignment_mode'] == 'LOCKED',
+            )
+            .map((choice) => choice['place_id'])
+            .toSet();
+        if (stops.any(
+          (stop) =>
+              protected.contains(stop['place_id']) &&
+              !scheduled.any(
+                (next) =>
+                    next['place_id'] == stop['place_id'] &&
+                    next['day_number'] == stop['day_number'],
+              ),
+        )) {
+          throw StateError('This change would displace a protected stop.');
+        }
+        return (route: route, selections: selections);
       }
 
       if (action.isEmpty) {
@@ -814,15 +868,7 @@ class OfflineTripStore {
           }, 404);
         }
         final selection = <String, dynamic>{
-          'id': '$id:${place['id']}',
-          'trip_id': id,
-          'place_id': place['id'],
-          'custom_order': saved.length + 1,
-          'priority': 0,
-          'is_locked': false,
-          'must_visit': false,
-          'assignment_mode': 'AUTO',
-          'assigned_day_id': null,
+          ...newSelection(place),
           ...body,
           'place': place,
         };
@@ -863,8 +909,23 @@ class OfflineTripStore {
         }
         state['stale'] = true;
       } else if (action == 'optimize-route' || action == 'replan-apply') {
-        await refreshPlaces();
-        state['route'] = LocalItineraryPlanner.plan(state);
+        if (body['assistant_change'] != null && action != 'replan-apply') {
+          throw const FormatException(
+            'Review an assistant change before applying it.',
+          );
+        }
+        final change = await propose();
+        final proposed = change.route;
+        final reviewed = body['local_preview_token'];
+        if (action == 'replan-apply' &&
+            (reviewed != null || body['assistant_change'] != null) &&
+            reviewed != previewToken(proposed)) {
+          return const LocalResponse({
+            'detail': 'This itinerary changed. Open a new replan preview before applying it.',
+          }, 409);
+        }
+        state['saved'] = change.selections;
+        state['route'] = proposed;
         state['route']['pack_version'] = packVersion;
         state['stale'] = false;
         result = state['route'];
@@ -892,15 +953,44 @@ class OfflineTripStore {
           'summary': 'Offline trip uses bundled city data.',
         };
       } else if (action == 'replan-preview') {
-        await refreshPlaces();
-        final proposed = LocalItineraryPlanner.plan(state);
+        final proposed = (await propose()).route;
+        Map<Object?, Map> activeByPlace(Object? route) => {
+          for (final stop
+              in ((route as Map?)?['optimized_places'] as List? ?? [])
+                  .cast<Map>())
+            if (!const {'SKIPPED', 'MISSED'}.contains(stop['status']))
+              stop['place_id']: stop,
+        };
+        final previous = activeByPlace(state['route']);
+        final next = activeByPlace(proposed);
         result = {
           ...proposed,
+          'local_preview_token': previewToken(proposed),
           'is_stale': state['stale'],
           'summary': 'Preview uses approximate local travel times.',
-          'added_places': [],
-          'removed_places': [],
-          'moved_places': [],
+          'added_places': [
+            for (final entry in next.entries)
+              if (!previous.containsKey(entry.key)) entry.value['name'],
+          ],
+          'removed_places': [
+            for (final entry in previous.entries)
+              if (!next.containsKey(entry.key)) entry.value['name'],
+          ],
+          'moved_places': [
+            for (final entry in next.entries)
+              if (previous[entry.key] case final old?)
+                if (old['day_number'] != entry.value['day_number'] ||
+                    old['planned_arrival_time'] !=
+                        entry.value['planned_arrival_time'])
+                  {
+                    'place_id': entry.key,
+                    'name': entry.value['name'],
+                    'from_day': old['day_number'],
+                    'to_day': entry.value['day_number'],
+                    'from_time': old['planned_arrival_time'],
+                    'to_time': entry.value['planned_arrival_time'],
+                  },
+          ],
           'travel_time_delta_minutes':
               (proposed['total_travel_time_minutes'] as int) -
               (state['route']?['total_travel_time_minutes'] as int? ?? 0),

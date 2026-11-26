@@ -3,7 +3,7 @@ param(
     [string]$ApiBaseUrl = 'https://yatra-canvas.onrender.com',
     [switch]$SkipValidation,
     [switch]$SkipPubGet,
-    [switch]$EnableOfflineAssistant,
+    [switch]$EnableOfflineAssistant = $true,
     [switch]$EnableTestDiagnostics
 )
 $ErrorActionPreference = 'Stop'
@@ -49,7 +49,7 @@ try {
     $buildStarted = Get-Date
     $buildArgs = @('build', 'apk', '--flavor', 'regular', '--release', "--dart-define=API_BASE_URL=$ApiBaseUrl")
     if ($SkipPubGet) { $buildArgs += '--no-pub' }
-    if ($EnableOfflineAssistant) { $buildArgs += '--dart-define=ENABLE_OFFLINE_ASSISTANT=true' }
+    $buildArgs += "--dart-define=ENABLE_OFFLINE_ASSISTANT=$($EnableOfflineAssistant.IsPresent.ToString().ToLowerInvariant())"
     if ($EnableTestDiagnostics) { $buildArgs += '--dart-define=ENABLE_ANDROID_TEST_DIAGNOSTICS=true' }
     Invoke-FlutterStep $buildArgs
     if (-not (Test-Path -LiteralPath $apkPath)) { throw 'Flutter exited without the expected regular release APK.' }

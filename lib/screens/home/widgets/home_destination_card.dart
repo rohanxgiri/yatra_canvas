@@ -17,7 +17,7 @@ class HomeDestinationCard extends StatelessWidget {
   });
   final String name;
   final String region;
-  final String image;
+  final String? image;
   final VoidCallback onTap;
   final VoidCallback onFavorite;
   final bool favorite;
@@ -64,10 +64,30 @@ class HomeDestinationCard extends StatelessWidget {
                       top: -8 * s,
                       width: 332 * s,
                       height: height + 15 * s,
-                      child: Image.asset(
-                        '${HomeStyle.assetRoot}$image.png',
-                        fit: BoxFit.cover,
-                      ),
+                      child: image == null
+                          ? const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    Color(0xFF407FC6),
+                                    Color(0xFF152F55),
+                                  ],
+                                ),
+                              ),
+                              child: Align(
+                                alignment: Alignment(-.6, -.5),
+                                child: Icon(
+                                  Icons.place_outlined,
+                                  color: Colors.white70,
+                                ),
+                              ),
+                            )
+                          : Image.asset(
+                              '${HomeStyle.assetRoot}$image.png',
+                              fit: BoxFit.cover,
+                            ),
                     ),
                     Positioned(
                       left: 0,

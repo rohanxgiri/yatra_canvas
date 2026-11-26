@@ -1,5 +1,13 @@
 # Data model
 
+## Copilot trip context and preview receipts, 2026-11-24
+
+[IMPLEMENTED] The assistant reads existing `TripDay`, `SavedPlace` and
+`OptimizedRoute` records from the active Discover screen. Its questions and
+suggestions are in memory. Local replan previews carry a transient digest
+over the current pack revision, route and proposed route. The digest is
+checked within the local trip storage transaction. No storage schema changed.
+
 ## Signed candidate release receipts, 2026-11-22
 
 [IMPLEMENTED] A local signed statement binds the exact decisions and timestamps
@@ -403,3 +411,17 @@ saved-place coordinates and itinerary ordering. No backend or runtime SQLite mig
 including Jaipur railway station and Jaipur train station. Its name/coordinates are source-backed;
 hours and photos remain unknown. Existing IDs and 18 bundled photos are retained. The previous
 release fingerprint is verified unchanged in [the audit](verification/jaipur-start-station-source.json).
+
+## Phase 8 device data
+
+`[IMPLEMENTED]` Version 3 of `yatracanvas_enrichment.sqlite` adds `runtime_places`,
+`runtime_identities`, `assistant_history`, `road_geometry`, and `runtime_sync`. The additive upgrade preserves
+version 1 enrichment rows. Provider aliases are city scoped, and bundled canonical IDs remain
+the primary IDs for matched rows. Runtime values retain source and retrieval time. Retained
+values can be read offline after their refresh deadline. Immutable packs and saved trip
+databases use their existing schemas.
+
+`[IMPLEMENTED]` Verified map packages use a catalog with a region, version, size, bounds,
+SHA-256 and license. The app validates downloaded bytes before switching the installed version.
+Recognized licensed Commons images are stored in a separate bounded device cache. Map and
+image files live outside SQLite. No server database migration is involved.

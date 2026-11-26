@@ -117,6 +117,7 @@ class _TripPreferencesScreenState extends State<TripPreferencesScreen> {
             tripPurposes: {...widget.draft.purposes},
             routeStartReady: hasRouteStart,
             durationDays: widget.draft.durationDays,
+            budget: widget.draft.budget,
             startLocation: hasRouteStart
                 ? TripStartLocation(
                     tripId: effectiveTripId,

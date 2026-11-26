@@ -6,12 +6,14 @@ class HomeHeader extends StatelessWidget {
   const HomeHeader({
     required this.scale,
     required this.onProfile,
+    this.onAssistant,
     this.name = 'Traveller',
     super.key,
   });
   final double scale;
   final String name;
   final VoidCallback onProfile;
+  final VoidCallback? onAssistant;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -40,6 +42,28 @@ class HomeHeader extends StatelessWidget {
           ],
         ),
       ),
+      if (onAssistant != null)
+        Padding(
+          padding: EdgeInsets.only(top: 19 * scale, right: 4),
+          child: HomeAction(
+            label: 'Travel assistant',
+            onTap: onAssistant!,
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                color: Color(0x99FFFFFF),
+                shape: BoxShape.circle,
+              ),
+              child: SizedBox.square(
+                dimension: 40,
+                child: Icon(
+                  Icons.chat_bubble_outline_rounded,
+                  color: HomeStyle.ink,
+                  size: 21,
+                ),
+              ),
+            ),
+          ),
+        ),
       Padding(
         padding: EdgeInsets.only(top: 19 * scale),
         child: HomeAction(

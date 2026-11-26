@@ -20,6 +20,7 @@ from app.routers import (
     auth,
     cities,
     locations,
+    offline_maps,
     places,
     route_geometry,
     route_optimization,
@@ -90,8 +91,10 @@ app.include_router(
     route_optimization.router, dependencies=[Depends(require_trip_access)]
 )
 app.include_router(route_geometry.router, dependencies=[Depends(require_trip_access)])
+app.include_router(route_geometry.local_route_router)
 app.include_router(trips.router, dependencies=[Depends(require_trip_access)])
 app.include_router(locations.router)
+app.include_router(offline_maps.router)
 app.include_router(
     weather_advisories.router, dependencies=[Depends(require_trip_access)]
 )

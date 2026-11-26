@@ -1339,6 +1339,64 @@ void main() {
     expect(merged['website'], 'https://example.org');
   });
 
+  test(
+    'offline replan preview is non-mutating and rejects outdated confirmation',
+    () async {
+      final entry = await trips.create({
+        'request_id': 'replan-fingerprint',
+        'city_id': 'jaipur',
+        'start_latitude': 26.9239,
+        'start_longitude': 75.8267,
+        'start_date': '2026-10-05',
+        'days': 1,
+      }, packs);
+      final id = entry['trip_id'] as String;
+      final first = (await packs.getCityPlaces(
+        'jaipur',
+        query: 'Jantar Mantar',
+      )).first;
+      final second = (await packs.getCityPlaces(
+        'jaipur',
+        query: 'Hawa Mahal',
+      )).first;
+      Future<LocalResponse> call(
+        String path, [
+        Map<String, dynamic> body = const {},
+      ]) => trips.handle(id, path, 'POST', body, packs);
+      expect(
+        (await call('saved-places', {'place_id': first['id']})).status,
+        201,
+      );
+      final preview = (await call('replan-preview')).data as Map;
+      expect(preview['added_places'], [first['name']]);
+      final prior =
+          (await trips.handle(id, 'itinerary', 'GET', {}, packs)).data as Map;
+      expect(prior['optimized_places'], isEmpty);
+      expect(
+        (await call('saved-places', {'place_id': second['id']})).status,
+        201,
+      );
+      expect(
+        (await call('replan-apply', {
+          'local_preview_token': preview['local_preview_token'],
+        })).status,
+        409,
+      );
+      final stillPrior =
+          (await trips.handle(id, 'itinerary', 'GET', {}, packs)).data as Map;
+      expect(stillPrior['optimized_places'], isEmpty);
+      final updated = (await call('replan-preview')).data as Map;
+      final applied = await call('replan-apply', {
+        'local_preview_token': updated['local_preview_token'],
+      });
+      expect(applied.status, 200);
+      expect(
+        (applied.data as Map)['optimized_places'],
+        updated['proposed_itinerary'],
+      );
+    },
+  );
+
   test('prepared city trip, selection, days and itinerary survive restart with network unavailable', () async {
     final city = (await packs.searchCities('Jaipur')).single;
     final id = city['id'] as String;
